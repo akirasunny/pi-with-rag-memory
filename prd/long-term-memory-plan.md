@@ -10,6 +10,14 @@ Verify that the five memory settings in `config/platform.yaml` map to functional
 
 **Exit evidence.** Record the effective bundle path, enablement, recall limits, and confirmation setting. Record baseline test results. The previous inspection found one evaluation failure due to a missing sibling fixture at `../samples/2_bug_fix/demo-app`. Obtain the expected fixture for the full-suite run and leave sample sources untouched.
 
+### Phase 1 results
+
+The clean starting tree was commit `0eb7479b430cb0c3a881054f67649167ad7e2e10` on `gitee`. Its 79 tracked paths can be reproduced with `git ls-tree -r --name-only 0eb7479`.
+
+The checked-in configuration enables memory at `config/../memory/okf`, outside the configured sample workspace. Recall defaults to 20 concepts and 4,000 characters. Writes require confirmation by default. The platform starts with the memory section omitted (disabled), with an explicit disable overriding a bundle path, and with only an empty bundle configured (enabled). All three cases return a zero-length digest. Each startup test uses a temporary workspace, SQLite database, and separate bundle location.
+
+Verification passed for all 8 memory tests, all 129 TypeScript tests, the TypeScript static check, and all 25 Python approval tests. The full suite used loopback access and a local symlink from `../samples/2_bug_fix` to the supplied `fixtures/2_bug_fix`. The fixture directory is Git-ignored, so another checkout needs to supply that fixture for the evaluation test.
+
 ## Phase 2 — Close OKF storage and validation gaps
 
 Retain the existing list, search, read, remember, digest, and validate APIs in `src/memory.ts`. Check both creation and update, generated actor and timestamp, type-grouped index links, and newest-first daily log groups. Fix ID handling before normalization strips an absolute path's leading slash. Reserve index and log names and enforce bundle confinement for concept and metadata reads and writes, including paths through symlinks.

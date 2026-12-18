@@ -1,7 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse, stringify } from "yaml";
+import { buildPlatform } from "../../src/platform.js";
 import { parseFrontmatter } from "../../src/memory.js";
 import { renderSystemPrompt } from "../../src/pi/prompt-client.js";
 import { createWorkspaceHarness } from "./helpers/workspace.js";
@@ -21,6 +23,32 @@ const LOGIN_CONCEPT = {
 };
 
 describe("长期记忆（OKF）", () => {
+  it.each([
+    { name: "省略配置", memory: undefined, enabled: false },
+    { name: "显式关闭", memory: { enabled: false, bundle: "../memory/okf" }, enabled: false },
+    { name: "空知识包", memory: { bundle: "../memory/okf" }, enabled: true },
+  ])("$name 时平台可以启动", async ({ memory, enabled }) => {
+    const root = mkdtempSync(join(tmpdir(), "pi-memory-config-"));
+    const workspace = join(root, "repo");
+    const bundle = join(root, "memory", "okf");
+    mkdirSync(workspace);
+    if (enabled) mkdirSync(bundle, { recursive: true });
+    cpSync("config", join(root, "config"), { recursive: true });
+    const configPath = join(root, "config", "platform.yaml");
+    const raw = parse(readFileSync(configPath, "utf8"));
+    raw.memory = memory;
+    writeFileSync(configPath, stringify(raw));
+    const platform = await buildPlatform({ configPath, workspace });
+    try {
+      expect(platform.config.memory).toEqual({
+        enabled, bundle, recallLimit: 20, recallChars: 4000, requireConfirmation: true,
+      });
+      expect(platform.memory.digest()).toEqual({ concepts: 0, chars: 0, text: "" });
+    } finally {
+      await platform.close();
+    }
+  });
+
   it("memory_remember 把概念落成合法 OKF 文档，并同步 index.md / log.md", async () => {
     const harness = createWorkspaceHarness();
     const result = await harness.approveAndRun("memory_remember", LOGIN_CONCEPT);
