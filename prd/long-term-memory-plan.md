@@ -1,6 +1,6 @@
 # Milestone 1 — Long-term memory across runs
 
-**Acceptance scenario.** Run A reads a fact from a repository and stores it through an approved tool call. Run B starts with a fresh platform instance and the same OKF v0.2 bundle. Before its first decision, it receives a summary of that fact. It can retrieve the supporting detail by concept ID without reading the repository again.
+**Acceptance scenario.** Run A reads a fact from a repository and stores it through an approved tool call. Run B starts with a fresh platform instance and the same OKF v0.2 bundle. Before its first decision, it receives a summary of that fact. It can retrieve the supporting detail by concept ID from memory, then independently checks the recalled test path on disk. The full assignment also exercises project isolation, migration, update, and deletion.
 
 The [initial prompt](init-prompt-en.md) describes a stateless starting point. This checkout already contains the memory store, both tools, prompt integration, trace events, a seed bundle, and cross-session unit coverage. The work below closes specific gaps and proves the behavior through the public CLI. The separate [RAG milestone](rag-requirements-en.md) can proceed independently.
 
@@ -32,7 +32,11 @@ Concept IDs are checked before normalization. Reads and writes reject absolute p
 
 The update regression verifies one index link under the new type, both log entries, and newest-first order across a clock rollback. The local validator accepted the checked-in one-concept bundle with zero warnings or errors. All 14 memory tests, 135 TypeScript tests, 25 Python tests, and the TypeScript static check passed. The external pi-okf check remains a Phase 5 acceptance item.
 
-## Phase 3 — Verify governed reads and writes
+## Phase 3 — Implement project-scoped CRUD and verify governance
+
+Bind the active workspace to its own durable OKF bundle. Resolve the same project consistently across processes and CLI/extension entry points, including approval execution. Define how the existing single-project bundle is assigned to its original project before enabling multi-project lookup. Use two workspaces with the same concept ID to prove that lookup, digest, update, and delete only affect the selected project.
+
+Add a governed delete tool using the existing registry, contract, role, confirmation, and audit mechanisms. On approved deletion, remove the concept and index entry, append a dated deletion entry, and preserve unrelated records. Cover missing IDs, denied/rejected deletes, and fresh-process recall after deletion.
 
 Exercise `memory_recall` and `memory_remember` through the registry, policy, and runtime using the configured roles. Cover list, query, and full read by ID. Check the tool contracts for descriptions, bounded limits, unknown-field rejection, and semantic-rule entries. Follow the existing Chinese comment style and uppercase error codes for changes.
 
@@ -44,8 +48,13 @@ Update the existing digest to emit complete entries containing title, ID, and a 
 
 **Exit evidence.** Before the first decision, the prompt contains a usable ID and summary and excludes the concept body. Under a tight character budget, the injected text stays within bounds and the `memory.recalled` event reports the actual number of entries and characters injected.
 
-## Phase 5 — Demonstrate two independent runs and sign off
+## Phase 5 — Run the assignment and collect submission evidence
 
-Use an isolated copy of the configured bundle and a temporary workspace containing a verifiable source fact. In Run A, read the source, request a uniquely named concept through `memory_remember`, then use `approvals decide` and `approvals execute`. Inspect the concept, index, and log. In a fresh process, verify query lookup. Start Run B against the same bundle with an offline script that retrieves the full concept by ID. Check its pre-run digest, recalled detail, and trace for zero repository-read calls.
+Use a runnable, disposable Python project with a session test and test instructions. Ship the demo inputs or a repeatable setup with the submission so it works from a clean checkout. Keep the supplied bug-fix fixture available for the separate regression suite. Use the public agent and approval paths throughout.
 
-**Exit evidence.** Capture the two run IDs, the approved write, the recall trace, and the changed-file list. Run `npm run check`, `npm test` with the expected fixtures available, and `node <pi-okf>/bin/pi-okf.js validate <bundle>` on the resulting bundle. Sign off when the full suite passes and the external validator reports no hard errors. Record any soft warnings and explicitly identify any unavailable fixture or validator as an open acceptance item.
+1. **Create.** In Run A, read both files, save the observed test path, command, and sources, and complete approval. Capture screenshot 1 showing the persisted record and actual storage path.
+2. **Find and verify.** End Run A. In a new process for the same project, use project-scoped recall before inspecting the filesystem. Show the returned record, then check the recalled path exists. Capture screenshot 2 showing the comparison and answer. Use the trace to establish the order of these operations.
+3. **Update.** In the disposable project, move the test to `tests/auth/test_session.py`, update its instructions, and run the new command. Record its actual outcome, update the same concept ID through approval, and query it again. Capture screenshot 3 showing the updated answer and command result. Verify that the index contains only one entry for the record.
+4. **Delete.** After the screenshots, delete the record through approval. Verify the deletion in the log and audit, its absence from subsequent reads and digests, and the continued availability of a second project's same-ID record.
+
+**Sign-off.** Submit runnable code, reproduction commands, and the three screenshots specified in the PRD. Retain run IDs and the changed-file list. Run `npm run check`, `npm test`, and `node <pi-okf>/bin/pi-okf.js validate <bundle>`. Record external validator warnings and require zero hard errors.
