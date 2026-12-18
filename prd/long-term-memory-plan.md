@@ -1,0 +1,37 @@
+# Milestone 1 — Long-term memory across runs
+
+**Acceptance scenario.** Run A reads a fact from a repository and stores it through an approved tool call. Run B starts with a fresh platform instance and the same OKF v0.2 bundle. Before its first decision, it receives a summary of that fact. It can retrieve the supporting detail by concept ID without reading the repository again.
+
+The [initial prompt](init-prompt-en.md) describes a stateless starting point. This checkout already contains the memory store, both tools, prompt integration, trace events, a seed bundle, and cross-session unit coverage. The work below closes specific gaps and proves the behavior through the public CLI. The separate [RAG milestone](rag-requirements-en.md) can proceed independently.
+
+## Phase 1 — Establish the configuration and test baseline
+
+Verify that the five memory settings in `config/platform.yaml` map to functional defaults in `src/config.ts`. Check startup with the section omitted, with memory disabled, and with an empty bundle. Run the memory suite against a temporary bundle outside the target workspace. Record the starting file list so the final change report distinguishes existing features from milestone edits.
+
+**Exit evidence.** Record the effective bundle path, enablement, recall limits, and confirmation setting. Record baseline test results. The previous inspection found one evaluation failure due to a missing sibling fixture at `../samples/2_bug_fix/demo-app`. Obtain the expected fixture for the full-suite run and leave sample sources untouched.
+
+## Phase 2 — Close OKF storage and validation gaps
+
+Retain the existing list, search, read, remember, digest, and validate APIs in `src/memory.ts`. Check both creation and update, generated actor and timestamp, type-grouped index links, and newest-first daily log groups. Fix ID handling before normalization strips an absolute path's leading slash. Reserve index and log names and enforce bundle confinement for concept and metadata reads and writes, including paths through symlinks.
+
+Strengthen validation where the current implementation accepts any nonempty index version, checks only for the presence of a dated heading, or silently skips malformed frontmatter. Add focused regression cases in `tests/unit/kg_memory.test.ts`.
+
+**Exit evidence.** A created and then updated concept has one index link and both log entries. Invalid IDs and blank types leave the bundle intact. Validation reports malformed concepts, an incorrect version, or invalid date groups.
+
+## Phase 3 — Verify governed reads and writes
+
+Exercise `memory_recall` and `memory_remember` through the registry, policy, and runtime using the configured roles. Cover list, query, and full read by ID. Check the tool contracts for descriptions, bounded limits, unknown-field rejection, and semantic-rule entries. Follow the existing Chinese comment style and uppercase error codes for changes.
+
+**Exit evidence.** A reviewer can recall but cannot write. With confirmation enabled and the default gate, a proposed write leaves the bundle untouched until approval and execution. Verify the write and its audit record after execution, and verify rejection leaves no concept behind.
+
+## Phase 4 — Make automatic recall bounded and traceable
+
+Update the existing digest to emit complete entries containing title, ID, and a one-sentence description. Today it includes the type and slices the rendered text after counting entries, so a trace can count a concept whose ID never reached the model. Apply both budgets while selecting complete entries. Verify the long-term memory section and its usage rules in the rendered system prompt for the CLI and pi extension. Those rules should direct the agent to recall detail on demand, remember only observed or established facts, and correct stale memory from current code.
+
+**Exit evidence.** Before the first decision, the prompt contains a usable ID and summary and excludes the concept body. Under a tight character budget, the injected text stays within bounds and the `memory.recalled` event reports the actual number of entries and characters injected.
+
+## Phase 5 — Demonstrate two independent runs and sign off
+
+Use an isolated copy of the configured bundle and a temporary workspace containing a verifiable source fact. In Run A, read the source, request a uniquely named concept through `memory_remember`, then use `approvals decide` and `approvals execute`. Inspect the concept, index, and log. In a fresh process, verify query lookup. Start Run B against the same bundle with an offline script that retrieves the full concept by ID. Check its pre-run digest, recalled detail, and trace for zero repository-read calls.
+
+**Exit evidence.** Capture the two run IDs, the approved write, the recall trace, and the changed-file list. Run `npm run check`, `npm test` with the expected fixtures available, and `node <pi-okf>/bin/pi-okf.js validate <bundle>` on the resulting bundle. Sign off when the full suite passes and the external validator reports no hard errors. Record any soft warnings and explicitly identify any unavailable fixture or validator as an open acceptance item.
