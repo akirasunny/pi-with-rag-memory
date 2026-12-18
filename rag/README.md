@@ -1,0 +1,28 @@
+# RAG baseline
+
+Run from the checkout root. The backend uses a separate Python environment from the approval service. Initial ingestion needs network access for the FastEmbed model and tokenizer assets.
+
+```bash
+python3 -m venv rag/.venv
+rag/.venv/bin/python -m pip install -r rag/requirements.txt
+rag/.venv/bin/python -m pip check
+rag/.venv/bin/python rag/ingest.py
+question='What is the validity period of a login session in minutes?'
+rag/.venv/bin/python rag/query.py --json --mode hybrid -q "$question"
+node --import tsx src/cli.ts --dir . invoke rag_query '{"question":"What is the validity period of a login session in minutes?","mode":"hybrid","top_k":5}'
+```
+
+The default embedding model is `BAAI/bge-small-zh-v1.5`. To switch, export `RAG_EMBED_MODEL` with a supported FastEmbed model ID, rebuild with `rag/ingest.py --overwrite`, and keep the same setting for every query (including the agent CLI). For experiments, pass the same separate `--store` path to both Python scripts. FastEmbed supplies the model's actual vector dimensions. Phase 2 will add on-disk compatibility checks. The project-local model cache, Python environment, and default index directory are Git-ignored.
+
+Generation defaults to live-tested `MiniMax-M4`; override it independently with `RAG_LLM_MODEL`. The original fixture model returned HTTP 404 (retired). Generation uses the MiniMax configuration in `rag/config.py` (relative to this README) and reads `MINIMAX_CN_API_KEY` from the local Hermes credential file. For retrieval diagnostics, add `--no-llm` and select `vector`, `bm25`, or `hybrid`. The query runs from the same corpus and persisted nodes used by the agent tool.
+
+### Verified model-switch example
+
+```bash
+export RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+rag/.venv/bin/python rag/ingest.py --store rag/.cache/multilingual-index
+HF_HUB_OFFLINE=1 rag/.venv/bin/python rag/query.py --store rag/.cache/multilingual-index --no-llm --json -q 'What is the validity period of a login session in minutes?'
+unset RAG_EMBED_MODEL
+```
+
+The second command uses cached weights and a separate 384-dimensional index. Leave the override unset when querying the baseline 512-dimensional store.

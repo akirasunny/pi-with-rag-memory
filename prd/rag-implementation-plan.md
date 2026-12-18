@@ -18,6 +18,12 @@ Set up a separate Python environment for the fixture's dependency pins. Confirm 
 
 The fixture uses FastEmbed with `BAAI/bge-small-zh-v1.5` for embeddings and MiniMax for answer generation. Make the embedding model ID configurable independently of the generation model. Use the same setting for ingestion and query, document its default and override, and derive the vector dimension from the selected model. Verify that switching to a supported multilingual embedding model requires only a configuration change and an index rebuild.
 
+### Phase 1 results
+
+On Python 3.13.13 (macOS x86_64), the new project-local backend ingested 12 documents into 36 nodes. Removed the fixture's conflicting direct OpenAI SDK pin so the LlamaIndex adapter could resolve its supported SDK. The default FastEmbed BGE index contained 36 vectors of dimension 512. Switching only the embedding setting and rebuilding in a separate directory produced 36 vectors of dimension 384 with multilingual MiniLM. A fresh process reloaded that index and returned `app/session.py` first for the English assignment question.
+
+The governed CLI issued the same unmodified English question with the default BGE model and hybrid top five. The MiniMax service reported the fixture's `MiniMax-Text-01` retired. The independently configurable replacement, `MiniMax-M4`, answered 30 minutes in Chinese and cited [1] `app/session.py` and [2] `docs/session-rules.md` (trace `bcefaf86-7fdf-4171-8d8d-54f0a68eb896`). The answer language remains a Phase 6 acceptance item. [Setup and reproduction commands](../rag/README.md)
+
 ## Phase 2 — Build and persist both indexes
 
 Load the login materials, preserve relative source paths and section or page metadata, and chunk once. Give each chunk an identifiable source and content fingerprint. Build real embeddings and the BM25 index over precisely the same node IDs. Persist reloadable keyword-index state alongside the vector index. Write both to a new generation, verify ID equality and counts on reload, then switch the active generation. Record the embedding model ID and dimension with each generation. On reload, reject a model mismatch even when the dimensions match, and tell the operator to rebuild. An interrupted build must leave the previous generation queryable.
