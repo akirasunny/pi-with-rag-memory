@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -72,6 +72,59 @@ describe("长期记忆（OKF）", () => {
     expect(log).toContain("**Creation**");
 
     expect(harness.platform.memory.validate().ok).toBe(true);
+  });
+
+  it("同一概念更新后索引去重，日志保留创建与更新", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };
+    expect(memory.remember(input).created).toBe(true);
+    const logPath = join(memory.bundle, "log.md");
+    const original = readFileSync(logPath, "utf8");
+    writeFileSync(logPath, original.replace(/^## /m, "## 9999-01-01\n* 未来的记录\n\n## "));
+    expect(memory.remember({ ...input, title: "新标题", type: "Architecture" }).created).toBe(false);
+    const index = readFileSync(join(memory.bundle, "index.md"), "utf8");
+    expect(index.match(/\(\/concepts\/login-flow\.md\)/g)).toHaveLength(1);
+    expect(index).toContain("# Architecture\n\n* [新标题]");
+    const log = readFileSync(join(memory.bundle, "log.md"), "utf8");
+    expect(log).toMatch(/9999-01-01[\s\S]+\*\*Update\*\*[\s\S]+\*\*Creation\*\*/);
+    expect(memory.read(input.id).generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(memory.validate().errors).toEqual([]);
+  });
+
+  it("非法概念路径不能读取或创建知识包", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    for (const id of ["/concept", "C:/concept", "concepts/../demo", "concepts/..", "index", "docs/LOG.md"]) {
+      expect(() => memory.read(id)).toThrow();
+      expect(() => memory.remember({ ...LOGIN_CONCEPT, id, generatedBy: "codebase-agent/2.0.0" })).toThrow();
+    }
+    expect(existsSync(memory.bundle)).toBe(false);
+  });
+
+  it.each(["index.md", "log.md", "concepts"])("写入前检查符号链接 %s", (name) => {
+    const harness = createWorkspaceHarness();
+    const { memory } = harness.platform;
+    mkdirSync(memory.bundle, { recursive: true });
+    symlinkSync(harness.workspace, join(memory.bundle, name));
+    expect(() => memory.remember({ ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" })).toThrow(/符号链接/);
+    expect(existsSync(join(memory.bundle, LOGIN_CONCEPT.id + ".md"))).toBe(false);
+    expect(memory.validate().ok).toBe(false);
+    if (name === "concepts") expect(() => memory.read(LOGIN_CONCEPT.id)).toThrow(/符号链接/);
+  });
+
+  it("校验汇总损坏的概念、版本和日期分组", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    mkdirSync(memory.bundle, { recursive: true });
+    writeFileSync(join(memory.bundle, "broken.md"), "---\ntype: [\n---");
+    writeFileSync(join(memory.bundle, "blank.md"), '---\ntype: "  "\n---');
+    writeFileSync(join(memory.bundle, "index.md"), '---\nokf_version: "0.1"\n---');
+    writeFileSync(join(memory.bundle, "log.md"), "## 2026-01-01\n* old\n## 2026-02-30\n");
+    const report = memory.validate();
+    expect(report.ok).toBe(false);
+    expect(report.concepts).toBe(2);
+    const details = report.errors.join("\n");
+    for (const problem of ["broken.md", "blank", "okf_version", "日期无效", "从新到旧", "缺少条目"]) {
+      expect(details).toContain(problem);
+    }
   });
 
   it("memory_recall 支持 query 检索与 id 读全文", async () => {

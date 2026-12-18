@@ -26,6 +26,12 @@ Strengthen validation where the current implementation accepts any nonempty inde
 
 **Exit evidence.** A created and then updated concept has one index link and both log entries. Invalid IDs and blank types leave the bundle intact. Validation reports malformed concepts, an incorrect version, or invalid date groups.
 
+### Phase 2 results
+
+Concept IDs are checked before normalization. Reads and writes reject absolute paths, traversal segments, and reserved names. Writes check the concept, index, and log paths for symlinks before changing any file. The local validator now reports malformed concepts, incorrect index versions, and empty, invalid, duplicate, or misordered log date groups.
+
+The update regression verifies one index link under the new type, both log entries, and newest-first order across a clock rollback. The local validator accepted the checked-in one-concept bundle with zero warnings or errors. All 14 memory tests, 135 TypeScript tests, 25 Python tests, and the TypeScript static check passed. The external pi-okf check remains a Phase 5 acceptance item.
+
 ## Phase 3 — Verify governed reads and writes
 
 Exercise `memory_recall` and `memory_remember` through the registry, policy, and runtime using the configured roles. Cover list, query, and full read by ID. Check the tool contracts for descriptions, bounded limits, unknown-field rejection, and semantic-rule entries. Follow the existing Chinese comment style and uppercase error codes for changes.
