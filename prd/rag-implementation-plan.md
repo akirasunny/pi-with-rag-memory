@@ -1,0 +1,53 @@
+# RAG milestone implementation plan
+
+**Decision.** Use the login corpus and Python retrieval modules in `fixtures/rag` as the starting point. Bring the needed source, corpus inputs, and dependency manifest into a tracked `rag/` directory. Build fresh indexes from those inputs. The [assignment](rag-requirements-en.md) defines the submission. The fixture prompt adds an integration requirement for the read-only agent tool. This assessment is based on source inspection; real embedding downloads, provider access, ranking quality, and rebuild behavior still need execution evidence.
+
+## What the fixtures provide
+
+| Input | Reusable evidence | Gap or scope decision |
+|---|---|---|
+| `fixtures/rag` | LlamaIndex loaders and chunkers; FastEmbed BGE query and passage embeddings; persisted SimpleVectorStore; jieba/BM25 and RRF keyed by node ID; JSON query CLI and MiniMax generation. Its code and policy specify a 30-minute login TTL. Payment (5) and anonymous browsing (120) provide useful distractors. | Ingest prints paths and a count but omits sample chunk text. The pickle holds nodes; BM25 tokenizes and fits again at query time. Vector and keyword artifacts are written sequentially to the live directory. Filtering happens after BM25 ranking in one mode and is absent on the keyword side of hybrid. |
+| `fixtures/2_bug_fix` | TypeScript login flow, session-boundary tests, and a sample already used by the existing regression suite. | Its session factory hardcodes a 2099 expiration date and its expiry policy compares dates. It establishes no 30-minute default. Keep it as a regression fixture and exclude it from the assignment corpus. |
+| `fixtures/rag-prompt-en.md` and `src/tools/rag.ts` | The adapter already invokes absolute-path `query.py --json`, exposes three modes, declares read permission, and allows cleanup time beyond the subprocess deadline. | The configured backend path points outside the checkout. JSON parsing alone accepts incomplete payloads, and numbering retrieved hits does not demonstrate that a generated claim cites the correct evidence. The adapter prompt alone does not cover indexing, comparison, or update proof. |
+
+The fixture directory is Git-ignored. A clean checkout must include the tracked backend and reproducible corpus, while generated indexes, downloaded models, and credentials stay local.
+
+## Phase 1 — Establish a runnable baseline
+
+Set up a separate Python environment for the fixture's dependency pins. Confirm a compatible Python version, real embedding-model download/cache, and that the configured generation provider can return a live answer. Start with the provided MiniMax adapter; document the tested provider, model, and interpreter. A retrieval-only run can diagnose missing credentials, but submission sign-off needs real generation. Point the agent config at the tracked backend. Record the exact English assignment question and use it unchanged for every scored run. The Chinese corpus, tokenizer, and embedding model make this a meaningful baseline test. If the English query misses login evidence, document and test a consistent bilingual query strategy across all three methods.
+
+The fixture uses FastEmbed with `BAAI/bge-small-zh-v1.5` for embeddings and MiniMax for answer generation. Make the embedding model ID configurable independently of the generation model. Use the same setting for ingestion and query, document its default and override, and derive the vector dimension from the selected model. Verify that switching to a supported multilingual embedding model requires only a configuration change and an index rebuild.
+
+## Phase 2 — Build and persist both indexes
+
+Load the login materials, preserve relative source paths and section or page metadata, and chunk once. Give each chunk an identifiable source and content fingerprint. Build real embeddings and the BM25 index over precisely the same node IDs. Persist reloadable keyword-index state alongside the vector index. Write both to a new generation, verify ID equality and counts on reload, then switch the active generation. Record the embedding model ID and dimension with each generation. On reload, reject a model mismatch even when the dimensions match, and tell the operator to rebuild. An interrupted build must leave the previous generation queryable.
+
+**Screenshot 1:** show the ingest command, embedding model, generation, node totals for both indexes, and one actual chunk with its text and source. Confirm a fresh process can retrieve from disk.
+
+## Phase 3 — Compare retrieval and verify the cited answer
+
+Run vector, BM25, and RRF against one index generation with identical question and filters. Apply filtering to both candidate pools before ranking. Record ranks 1–5 for each method with source, heading, score, and snippet. Show all five and emphasize the first three to satisfy both result-count instructions. Explain differences using observed hits; scores from different algorithms have different meanings.
+
+Generate one live answer from numbered hybrid evidence. Keep the five retrieved hits available separately from the sources actually cited. Check every citation number against the supplied evidence and verify that its text supports the claimed value and refers to login sessions. Reject unsupported or unmatched references. For the baseline, expect 30 minutes from current login policy or implementation.
+
+**Screenshot 2:** show the exact question, three ranked lists, model answer, and readable source citations in a single comparison view.
+
+## Phase 4 — Demonstrate synchronized replacement
+
+Copy the baseline corpus into a disposable working directory. Change the current login TTL to 20 minutes in the implementation, policy, FAQ, test guide, login row of the CSV, and current cross-references. Inspect the PDF and other formats for current claims too. Preserve unrelated TTLs. Treat dated release notes and history as historical evidence; identify their scope explicitly and exclude superseded statements from current-policy retrieval. Record changed source paths and superseded chunk fingerprints.
+
+Rebuild both indexes, activate the verified generation together, restart the query process, and rerun the exact question. Check both stored node sets for superseded chunks, retrieve with each method, and verify the live answer says 20 minutes with citations to updated material. Include a failed-build test showing the old pair remains usable until the new pair is complete.
+
+**Screenshot 3:** show the same question, updated generation, new live answer and cited source text. Include the stale-chunk check and the prior value for comparison.
+
+## Phase 5 — Verify the agent integration and package the submission
+
+Exercise `rag_query` through the public CLI and ToolRuntime. Verify actual hybrid generation, BM25 retrieval-only output, strict inputs including integer top-k, all three roles, audit records, disabled behavior, missing indexes, malformed output, provider unavailability, and timeouts. Return an explicit error on backend failure and a clear explanation when generation is skipped. Check that queries leave corpus and index files unchanged. Keep ingestion and updates in the operator workflow.
+
+Ship runnable code, dependency and reproduction commands, corpus inputs, and the three screenshots from the same recorded before/after workflow. Run Python retrieval tests, `npm run check`, `npm test`, and the existing approval-service tests. Record generation IDs, model names, ranked results and actual validator/test outcomes. Verify the submission with a clean build, a disk reload, the two live cited answers, and successful agent invocation.
+
+## Phase 6 — Verify English and Chinese compatibility
+
+Use a mixed English and Chinese corpus and a multilingual embedding model selected through configuration. Exercise English word tokenization and Chinese segmentation in BM25, including mixed-language identifiers such as `SESSION_TTL_SECONDS`. Keep original source text and headings in citations. Generate the answer in the language of the question.
+
+**Acceptance.** Ask “What is the validity period of a login session in minutes?” and “登录会话的有效期是多少分钟？” against the same generation. Record the top five vector, BM25, and RRF hits for each. Include cases in which the authoritative source is in the other language, in both directions. Verify that hybrid retrieval finds supporting evidence, the English and Chinese answers both report 30 minutes before the update and 20 minutes afterward, and each citation resolves to an original passage supporting that value. Exercise both questions through `rag_query` and record the embedding model, generation IDs, and results alongside the submission.
