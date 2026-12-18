@@ -56,6 +56,7 @@ export class ToolRuntime {
     private readonly hitlWaitTimeoutMs = 120_000,
     /** 审计入库的截断上限。不给就用 config/platform.yaml 里那组默认值。 */
     private readonly contextRules: ContextRules = DEFAULT_CONTEXT_RULES,
+    private readonly workspace?: string,
   ) {}
 
   async invoke(request: InvokeRequest): Promise<InvocationResult> {
@@ -346,6 +347,9 @@ export class ToolRuntime {
       return failure("APPROVAL_NOT_EXECUTABLE", "审批不存在、已过期或已被消费");
     }
     const context = JSON.parse(approval.context_json) as ExecutionContext;
+    if (this.workspace && context.workspace !== this.workspace) {
+      return failure("APPROVAL_BINDING_MISMATCH", "请在提交审批的项目中执行");
+    }
     const storedArgs = JSON.parse(approval.args_json) as Record<string, unknown>;
     const args = suppliedArgs ?? storedArgs;
     const expected = approvalDigest({

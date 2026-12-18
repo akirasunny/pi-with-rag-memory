@@ -42,6 +42,12 @@ Exercise `memory_recall` and `memory_remember` through the registry, policy, and
 
 **Exit evidence.** A reviewer can recall but cannot write. With confirmation enabled and the default gate, a proposed write leaves the bundle untouched until approval and execution. Verify the write and its audit record after execution, and verify rejection leaves no concept behind.
 
+### Phase 3 implementation
+
+The configured default workspace owns the existing bundle. Other workspaces use sibling bundles whose suffix is the SHA-256 of their canonical directory path. Reopening the same directory, including through a symlink, selects the same records. Moving a workspace changes its project key. Keep the configured default workspace and bundle paired when changing deployment settings.
+
+Use `memory_recall` to list, search, or read, `memory_remember` to create or update, and `memory_delete` with a concept ID to delete. For a nondefault CLI project, pass the same `--dir` when invoking the tool and executing its approval. The runtime checks the stored workspace before claiming the approval. Deletion rebuilds the project index and appends a deletion entry to the project log.
+
 ## Phase 4 — Make automatic recall bounded and traceable
 
 Update the existing digest to emit complete entries containing title, ID, and a one-sentence description. Today it includes the type and slices the rendered text after counting entries, so a trace can count a concept whose ID never reached the model. Apply both budgets while selecting complete entries. Verify the long-term memory section and its usage rules in the rendered system prompt for the CLI and pi extension. Those rules should direct the agent to recall detail on demand, remember only observed or established facts, and correct stale memory from current code.

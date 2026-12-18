@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
-import { buildPlatform } from "../../src/platform.js";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { buildPlatform, executionContext, type Platform } from "../../src/platform.js";
 import { parseFrontmatter } from "../../src/memory.js";
 import { renderSystemPrompt } from "../../src/pi/prompt-client.js";
 import { createWorkspaceHarness } from "./helpers/workspace.js";
@@ -182,4 +184,61 @@ describe("长期记忆（OKF）", () => {
     expect(recall.ok).toBe(true);
     expect(String(recall.content)).toContain("concepts/login-flow");
   });
+});
+
+it("项目隔离覆盖查询、摘要、更新、审批执行和删除", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-projects-"));
+  const original = join(root, "original");
+  const other = join(root, "other");
+  mkdirSync(original);
+  mkdirSync(other);
+  cpSync("config", join(root, "config"), { recursive: true });
+  const configPath = join(root, "config", "platform.yaml");
+  const raw = parse(readFileSync(configPath, "utf8"));
+  raw.sandbox.root = original;
+  writeFileSync(configPath, stringify(raw));
+  const a = await buildPlatform({ configPath });
+  const b = await buildPlatform({ configPath, workspace: other });
+  const invoke = (platform: Platform, modelName: string, args: Record<string, unknown>, role = "maintainer") =>
+    platform.runtime.invoke({ modelName, args, toolCallId: randomUUID(), context: executionContext({
+      userId: "author", tenantId: "tenant", roles: [role], traceId: randomUUID(),
+      requestId: randomUUID(), workspace: platform.sandbox.root,
+    }) });
+  async function approved(platform: Platform, name: string, args: Record<string, unknown>) {
+    const pending = await invoke(platform, name, args);
+    expect(pending.approvalId).toBeTruthy();
+    platform.store.decideApproval(pending.approvalId!, "approve", "operator");
+    expect((await platform.runtime.executeApproval(pending.approvalId!)).ok).toBe(true);
+  }
+  const { id } = LOGIN_CONCEPT;
+  await approved(a, "memory_remember", LOGIN_CONCEPT);
+  expect(b.memory.list()).toEqual([]);
+  await approved(b, "memory_remember", { ...LOGIN_CONCEPT, title: "第二项目" });
+  await approved(b, "memory_remember", { ...LOGIN_CONCEPT, title: "更新标题" });
+  expect(a.memory.read(id).title).toBe(LOGIN_CONCEPT.title);
+  expect(b.memory.digest().text).toContain("更新标题");
+  expect((await invoke(b, "memory_recall", { query: "更新标题" }, "reviewer")).content).toContain(id);
+  expect((await invoke(b, "memory_delete", { id }, "reviewer")).ok).toBe(false);
+  const rejected = await invoke(b, "memory_delete", { id });
+  b.store.decideApproval(rejected.approvalId!, "reject", "operator");
+  expect((await b.runtime.executeApproval(rejected.approvalId!)).ok).toBe(false);
+  const pending = await invoke(b, "memory_delete", { id });
+  expect(b.memory.read(id).title).toBe("更新标题");
+  b.store.decideApproval(pending.approvalId!, "approve", "operator");
+  expect((await a.runtime.executeApproval(pending.approvalId!)).code).toBe("APPROVAL_BINDING_MISMATCH");
+  const reopened = await buildPlatform({ configPath, workspace: other });
+  expect((await reopened.runtime.executeApproval(pending.approvalId!)).ok).toBe(true);
+  expect(reopened.memory.digest().concepts).toBe(0);
+  expect((await invoke(reopened, "memory_recall", { id })).code).toBe("MEMORY_NOT_FOUND");
+  expect(readFileSync(join(b.memory.bundle, "log.md"), "utf8")).toContain("**Deletion**");
+  expect(readFileSync(join(b.memory.bundle, "index.md"), "utf8")).not.toContain(id);
+  expect(reopened.store.listAudit()).toContainEqual(expect.objectContaining({
+    tool_name: "memory_delete", status: "success",
+  }));
+  const cli = (workspace: string, args: string[]) => execFileSync(process.execPath, [
+    "--import", "tsx", "src/cli.ts", "--config", configPath, "--dir", workspace, ...args,
+  ], { encoding: "utf8" });
+  expect(cli(other, ["invoke", "memory_recall", "{}"])).not.toContain(id);
+  expect(cli(original, ["invoke", "memory_recall", JSON.stringify({ id })])).toContain(LOGIN_CONCEPT.title);
+  expect(a.memory.read(id).title).toBe(LOGIN_CONCEPT.title);
 });

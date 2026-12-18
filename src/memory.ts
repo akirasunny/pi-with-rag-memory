@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, win32 } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { MemoryConfig } from "./config.js";
@@ -109,6 +109,7 @@ export class OkfMemory {
 
   /** 按概念 ID 读全文。 */
   read(id: string): MemoryConcept {
+    this.assertEnabled();
     const path = this.checkedPath(`${normalizeId(id)}.md`);
     if (!existsSync(path)) {
       throw new ToolRuntimeError("MEMORY_NOT_FOUND", `记忆里没有概念 ${id}；先用 memory_recall 看有哪些概念`);
@@ -164,6 +165,15 @@ export class OkfMemory {
     this.rebuildIndex();
     this.appendLog(created ? "Creation" : "Update", id, String(frontmatter.title), String(frontmatter.type));
     return { id, path, created };
+  }
+
+  delete(id: string): void {
+    const concept = this.read(id);
+    this.checkedPath("index.md");
+    this.checkedPath("log.md");
+    unlinkSync(concept.path);
+    this.rebuildIndex();
+    this.appendLog("Deletion", concept.id, concept.title, concept.type);
   }
 
   /**

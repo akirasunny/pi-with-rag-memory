@@ -1,4 +1,5 @@
 import type { ExecutionContext } from "./domain.js";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { verifyContracts } from "./contract.js";
 import { loadConfig, type PlatformConfig } from "./config.js";
@@ -35,18 +36,23 @@ export interface BuildPlatformOptions {
 }
 
 export async function buildPlatform(options: BuildPlatformOptions = {}): Promise<Platform> {
-  const loaded = loadConfig(options.configPath, options.workspace);
+  const loaded = loadConfig(options.configPath);
   const selected = resolveTask(loaded, { taskId: options.task, goal: options.goal });
   // 优先级：platform.yaml 的默认值 < 任务条目 < 命令行 --dir。
   const config = selected
     ? applyTask(loaded, selected, options.workspace ? resolve(options.workspace) : undefined)
-    : loaded;
+    : { ...loaded, sandbox: { ...loaded.sandbox, root: options.workspace ? resolve(options.workspace) : loaded.sandbox.root } };
   const sandbox = new Sandbox(config.sandbox);
   const store = new PlatformStore(config.runtime.database);
   const policy = new PolicyEngine(config.policy, sandbox, config.hitl.gate);
   const registry = new ToolRegistry();
   for (const tool of createRepoTools(config, sandbox)) registry.register(tool);
-  const memory = new OkfMemory(config.memory);
+  // 原知识包归配置中的默认仓库；其他仓库的知识包并排存放，索引扫描不会跨项目。
+  const original = new Sandbox(loaded.sandbox).root;
+  const projectId = createHash("sha256").update(sandbox.root).digest("hex");
+  const bundle = sandbox.root === original ? config.memory.bundle : `${config.memory.bundle}-${projectId}`;
+  const memory = new OkfMemory({ ...config.memory, bundle });
+  config.sandbox.root = sandbox.root;
   for (const tool of createMemoryTools(memory, { requireConfirmation: config.memory.requireConfirmation })) {
     registry.register(tool);
   }
@@ -68,6 +74,7 @@ export async function buildPlatform(options: BuildPlatformOptions = {}): Promise
     createHitlGateway(config.hitl),
     config.hitl.waitTimeoutMs,
     config.context,
+    sandbox.root,
   );
   return {
     config,

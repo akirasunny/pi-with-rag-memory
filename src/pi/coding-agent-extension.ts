@@ -41,7 +41,7 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
   pi.on("session_start", async (_event, ctx) => {
     platform = await buildPlatform({
       configPath: flag("managed-config") ?? process.env.PLATFORM_CONFIG,
-      workspace: flag("managed-dir") ?? process.env.PLATFORM_WORKSPACE,
+      workspace: flag("managed-dir") ?? process.env.PLATFORM_WORKSPACE ?? (flag("managed-task") ? undefined : ctx.cwd),
       // pi 的 session_start 拿不到用户那句目标，所以这里不能按关键词路由，只能点名。
       // 点名的收益是后面三个开关都不用写：仓库、脚本、预算、审批口径全在任务条目里。
       task: flag("managed-task"),
