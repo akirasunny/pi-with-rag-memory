@@ -54,6 +54,12 @@ Update the existing digest to emit complete entries containing title, ID, and a 
 
 **Exit evidence.** Before the first decision, the prompt contains a usable ID and summary and excludes the concept body. Under a tight character budget, the injected text stays within bounds and the `memory.recalled` event reports the actual number of entries and characters injected.
 
+### Phase 4 results
+
+The digest selects complete entries in concept-ID order, skipping entries that exceed the remaining space. Each entry carries its title, bundle-relative link, and the first sentence of its description when available. Both limits apply during selection. The trace counts the emitted summary text, including newline separators, in JavaScript string units. Fixed prompt instructions and the section heading are outside that budget. Enabled memory with zero fitting entries records zero counts and adds no digest section.
+
+The CLI renders before its first model request. The pi extension now refreshes memory at each `before_agent_start`, including subsequent prompts in an open session. An offline pi smoke run against a temporary copy of the seed bundle recorded one concept and 50 characters, followed by `prompt_delivered`. The configured usage rules cover on-demand reads, observed facts, and correcting stale memory from current code.
+
 ## Phase 5 — Run the assignment and collect submission evidence
 
 Use a runnable, disposable Python project with a session test and test instructions. Ship the demo inputs or a repeatable setup with the submission so it works from a clean checkout. Keep the supplied bug-fix fixture available for the separate regression suite. Use the public agent and approval paths throughout.

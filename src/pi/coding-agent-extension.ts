@@ -27,8 +27,6 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
   let context: ExecutionContext | undefined;
   let guard: LoopGuard | undefined;
   let managedToolNames = new Set<string>();
-  let governedPrompt: string | undefined;
-  let governedHash: string | undefined;
   const traceId = randomUUID();
   let contextRenders = 0;
   let deciderSelection: DeciderSelection | undefined;
@@ -111,7 +109,11 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
       "info",
     );
 
-    const bundle = await renderSystemPrompt(platform.config, runContext, platform.memory);
+  });
+
+  pi.on("before_agent_start", async (event) => {
+    if (!platform || !context) return undefined;
+    const bundle = await renderSystemPrompt(platform.config, context, platform.memory);
     platform.store.addTrace({
       traceId,
       eventType: "prompt_rendered",
@@ -131,23 +133,17 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
         payload: { source: "pi", concepts: bundle.memory.concepts, chars: bundle.memory.chars },
       });
     }
-    governedPrompt = bundle.prompt;
-    governedHash = bundle.contentHash;
-  });
-
-  pi.on("before_agent_start", (event) => {
-    if (!platform || !governedPrompt) return undefined;
     // pi 自带一套编码提示词，我们那份治理规则追加在后面；
     // 这里把交出去的那一份也留一条底，事后能核对模型收到的到底是哪版规则。
-    const assembled = `${event.systemPrompt}\n\n${governedPrompt}`;
+    const assembled = `${event.systemPrompt}\n\n${bundle.prompt}`;
     platform.store.addTrace({
       traceId,
       eventType: "prompt_delivered",
       payload: {
         pi_chars: event.systemPrompt.length,
-        governed_chars: governedPrompt.length,
+        governed_chars: bundle.prompt.length,
         delivered_hash: sha256(assembled),
-        governed_hash: governedHash,
+        governed_hash: bundle.contentHash,
       },
     });
     return { systemPrompt: assembled };

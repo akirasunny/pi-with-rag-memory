@@ -30,6 +30,24 @@ function auditCodes(harness: WorkspaceHarness, traceId: string): string[] {
 }
 
 describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
+  it("首次模型请求前记录实际注入的摘要长度", async () => {
+    const harness = createWorkspaceHarness();
+    await harness.approveAndRun("memory_remember", { id: "entry", title: "入口", type: "Code", body: "详细说明" });
+    const expected = "- [入口](/entry.md)";
+    for (const budget of [expected.length, expected.length - 1]) {
+      harness.config.memory.recallChars = budget;
+      const result = await run(harness, [{ text: "完成。" }]);
+      const rows = harness.store.getTrace(result.trace_id);
+      const recalled = rows.findIndex((row) => row.event_type === "memory.recalled");
+      expect(recalled).toBeGreaterThanOrEqual(0);
+      expect(recalled).toBeLessThan(rows.findIndex((row) => row.event_type === "context.rendered"));
+      const fits = budget === expected.length;
+      expect(JSON.parse(String(rows[recalled].payload_json))).toEqual({
+        source: "cli", concepts: fits ? 1 : 0, chars: fits ? expected.length : 0,
+      });
+    }
+  });
+
   it("按脚本读代码并收尾，全程不联网", async () => {
     const harness = harnessWithLogin();
     const result = await run(harness, [

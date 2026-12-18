@@ -181,19 +181,21 @@ export class OkfMemory {
    * 全文不进提示词——那会把 token 预算烧在模型这趟根本用不上的概念上。
    */
   digest(limit = this.config.recallLimit, maxChars = this.config.recallChars): MemoryDigest {
-    if (!this.config.enabled) return { concepts: 0, chars: 0, text: "" };
-    const all = this.list();
-    if (all.length === 0) return { concepts: 0, chars: 0, text: "" };
-    const shown = all.slice(0, Math.max(limit, 0));
-    const lines = shown.map((meta) => {
-      const description = meta.description ? ` · ${meta.description}` : "";
-      return `- [${meta.title}](/${meta.id}.md) · ${meta.type}${description}`;
-    });
-    const header = `已记住 ${all.length} 个概念${shown.length < all.length ? `（下面是前 ${shown.length} 个）` : ""}：`;
-    const footer = "用 memory_recall id=<概念ID> 读全文；发现新事实用 memory_remember 写回来。";
-    let text = `${header}\n${lines.join("\n")}\n${footer}`;
-    if (text.length > maxChars) text = `${text.slice(0, Math.max(maxChars - 24, 0))}\n…（记忆摘要超过字符上限，已截断）`;
-    return { concepts: shown.length, chars: text.length, text };
+    const lines: string[] = [];
+    let chars = 0;
+    const sentences = new Intl.Segmenter("zh", { granularity: "sentence" });
+    for (const meta of this.list()) {
+      if (lines.length >= Math.floor(limit)) break;
+      const title = meta.title.replace(/\s+/g, " ").trim();
+      const summary = meta.description.replace(/\s+/g, " ").trim();
+      const first = sentences.segment(summary).containing(0)?.segment.trim();
+      const line = `- [${title}](/${meta.id}.md)${first ? ` · ${first}` : ""}`;
+      const size = line.length + (lines.length ? 1 : 0);
+      if (chars + size > maxChars) continue;
+      lines.push(line);
+      chars += size;
+    }
+    return { concepts: lines.length, chars, text: lines.join("\n") };
   }
 
   /** 最小自检：OKF 的硬规则（type 非空、根 index 声明版本、log 有日期分组）。 */

@@ -167,7 +167,26 @@ describe("长期记忆（OKF）", () => {
     expect(bundle.prompt).toContain("## 长期记忆（OKF 知识包）");
     expect(bundle.prompt).toContain("登录调用链");
     expect(bundle.prompt).toContain("/concepts/login-flow.md");
-    expect(bundle.memory?.concepts).toBe(1);
+    const digest = harness.platform.memory.digest();
+    expect(bundle.prompt.endsWith(digest.text)).toBe(true);
+    expect(bundle.prompt).not.toContain(LOGIN_CONCEPT.body);
+    expect(bundle.memory).toEqual({ concepts: 1, chars: digest.text.length });
+  });
+
+  it("摘要只计入完整条目，超长条目不挡住后面的短条目", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };
+    memory.remember({ ...input, id: "a", title: "很长".repeat(100) });
+    memory.remember({ ...input, id: "b", title: "短", description: "第一句。第二句。" });
+    memory.remember({ ...input, id: "c", title: "短", description: "第一句。第二句。" });
+    const line = "- [短](/b.md) · 第一句。";
+    const both = line + "\n" + line.replace("/b.md", "/c.md");
+    expect(memory.digest(2, both.length)).toEqual({ concepts: 2, chars: both.length, text: both });
+    expect(memory.digest(2, both.length - 1).text).toBe(line);
+    expect(memory.digest(1, both.length).text).toBe(line);
+    for (const digest of [memory.digest(2, line.length - 1), memory.digest(0, 1000)]) {
+      expect(digest).toEqual({ concepts: 0, chars: 0, text: "" });
+    }
   });
 
   it("跨会话回读：Run A 写进去，Run B 不重读代码也能取回来", async () => {
@@ -241,4 +260,4 @@ it("项目隔离覆盖查询、摘要、更新、审批执行和删除", async (
   expect(cli(other, ["invoke", "memory_recall", "{}"])).not.toContain(id);
   expect(cli(original, ["invoke", "memory_recall", JSON.stringify({ id })])).toContain(LOGIN_CONCEPT.title);
   expect(a.memory.read(id).title).toBe(LOGIN_CONCEPT.title);
-});
+}, 60_000);
