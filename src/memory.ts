@@ -259,7 +259,7 @@ export class OkfMemory {
       "",
       "由 codebase-agent 跨 Run 累积维护的 OKF v0.2 记忆。",
       "",
-      ...sections,
+      ...(sections.length ? sections : ["* [更新日志](/log.md)"]),
     ].join("\n");
     writeFileSync(join(this.bundle, "index.md"), `---\nokf_version: "0.2"\n---\n\n${body}\n`, "utf8");
   }

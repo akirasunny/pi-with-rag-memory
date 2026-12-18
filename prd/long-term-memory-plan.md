@@ -70,3 +70,20 @@ Use a runnable, disposable Python project with a session test and test instructi
 4. **Delete.** After the screenshots, delete the record through approval. Verify the deletion in the log and audit, its absence from subsequent reads and digests, and the continued availability of a second project's same-ID record.
 
 **Sign-off.** Submit runnable code, reproduction commands, and the three screenshots specified in the PRD. Retain run IDs and the changed-file list. Run `npm run check`, `npm test`, and `node <pi-okf>/bin/pi-okf.js validate <bundle>`. Record external validator warnings and require zero hard errors.
+
+### Phase 5 evidence
+
+The [submission guide](../demos/project-memory/README.md) includes the runnable demo, reproduction commands, and three screenshots from the recorded run. The test moved from `tests/test_session.py` to `tests/auth/test_session.py`. The new command exited 0 and ran one test. The same concept ID returned the new path, command, sources, and result.
+
+| Recorded step | Trace ID |
+|---|---|
+| Approved creation | `47a17400-94c9-44d5-b36b-a79633680b84` |
+| Fresh-session recall followed by file check | `608ca431-d0cc-4e58-8871-a4dcf1b787f9` |
+| Migrated test run | `214a2a99-9024-493a-9a2f-8a170afda3c0` |
+| Approved update | `e5b70f64-81d6-407c-8f64-12d77fd725c4` |
+| Updated answer | `94cb408e-0a5b-4461-99bd-0fc7754406de` |
+| Second project's same-ID record | `dc7e4dc8-62af-4ec8-8b4f-d35e54236704` |
+| Approved deletion | `e6d34af5-95d1-401c-b418-19dc2e3f272c` |
+| Fresh-session verification after deletion | `e32dd296-6870-45e1-aee4-2cbfd08a9645` |
+
+Phase 5 added `demos/project-memory/run.mjs`, its README, and the three PNG files. The post-deletion validator check also prompted a change in `src/memory.ts` and a regression assertion in `tests/unit/kg_memory.test.ts`: an empty index links to the bundle log and contains zero concept links. The demo checks the populated and empty bundles with pi-okf 0.4.0. Historical log entries retain their original links for audit purposes.

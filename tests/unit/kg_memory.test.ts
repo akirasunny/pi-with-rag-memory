@@ -250,7 +250,9 @@ it("项目隔离覆盖查询、摘要、更新、审批执行和删除", async (
   expect(reopened.memory.digest().concepts).toBe(0);
   expect((await invoke(reopened, "memory_recall", { id })).code).toBe("MEMORY_NOT_FOUND");
   expect(readFileSync(join(b.memory.bundle, "log.md"), "utf8")).toContain("**Deletion**");
-  expect(readFileSync(join(b.memory.bundle, "index.md"), "utf8")).not.toContain(id);
+  const emptyIndex = readFileSync(join(b.memory.bundle, "index.md"), "utf8");
+  expect(emptyIndex).not.toContain(id);
+  expect(emptyIndex).toContain("(/log.md)");
   expect(reopened.store.listAudit()).toContainEqual(expect.objectContaining({
     tool_name: "memory_delete", status: "success",
   }));

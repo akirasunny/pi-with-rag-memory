@@ -1,6 +1,6 @@
 // Run from the repository root. Each agent call starts a fresh CLI process.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -116,7 +116,14 @@ assert.ok(executions(answer)[0].text.includes(updated.body));
 assert.equal(read(join(bundle, "index.md")).split("/" + id + ".md").length - 1, 1);
 evidence("03-update", "Updated session test entry", answer, "Test trace " + migrated.trace_id + "\nUpdate trace " + update.trace_id + "\n\n" + test + "\n\n" + answer.final_answer);
 
-if (process.env.PI_OKF_CLI) execFileSync(process.execPath, [process.env.PI_OKF_CLI, "validate", bundle], { stdio: "inherit" });
+function validateBundle() {
+  if (!process.env.PI_OKF_CLI) return;
+  const result = spawnSync(process.execPath, [process.env.PI_OKF_CLI, "validate", bundle], { stdio: "inherit" });
+  if (result.error) throw result.error;
+  // pi-okf 0.4.0 uses exit code 2 for soft warnings.
+  assert.ok(result.status === 0 || result.status === 2, "Bundle validation failed");
+}
+validateBundle();
 const second = agent("second-project", [call("memory_remember", { ...entry(newPath), title: "Other project marker", body: "Project used for the isolation check." })], other);
 approve(second, other);
 const deletion = agent("delete", [call("memory_delete", { id })]);
@@ -130,5 +137,6 @@ const event = db.prepare("SELECT payload_json FROM trace_events WHERE trace_id=?
 assert.equal(JSON.parse(event.payload_json).concepts, 0);
 assert.match(cli(project, "invoke", "memory_recall", JSON.stringify({ id })), /MEMORY_NOT_FOUND/);
 assert.match(cli(other, "invoke", "memory_recall", JSON.stringify({ id })), /Other project marker/);
+validateBundle();
 db.close();
 console.log("PASS: approved deletion, empty recall and digest, second project preserved.");
