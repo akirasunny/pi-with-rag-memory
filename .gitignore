@@ -1,0 +1,19 @@
+.DS_Store
+fixtures/
+
+# Node dependencies and TypeScript output
+node_modules/
+/dist/
+
+# Python environment and test caches
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local credentials and runtime databases
+.env
+.env.*
+!.env.example
+/data/*.db
+/data/*.db-*
