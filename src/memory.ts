@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve, win32 } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { MemoryConfig } from "./config.js";
 import { ToolRuntimeError } from "./domain.js";
@@ -109,7 +109,8 @@ export class OkfMemory {
 
   /** 按概念 ID 读全文。 */
   read(id: string): MemoryConcept {
-    const path = this.absoluteOf(id);
+    this.assertEnabled();
+    const path = this.checkedPath(`${normalizeId(id)}.md`);
     if (!existsSync(path)) {
       throw new ToolRuntimeError("MEMORY_NOT_FOUND", `记忆里没有概念 ${id}；先用 memory_recall 看有哪些概念`);
     }
@@ -144,7 +145,9 @@ export class OkfMemory {
     }
 
     const id = normalizeId(input.id && input.id.trim() !== "" ? input.id : `concepts/${slugify(input.title)}`);
-    const path = this.absoluteOf(id);
+    const path = this.checkedPath(`${id}.md`);
+    this.checkedPath("index.md");
+    this.checkedPath("log.md");
     const created = !existsSync(path);
     const frontmatter: Record<string, unknown> = {
       type: input.type.trim(),
@@ -164,24 +167,35 @@ export class OkfMemory {
     return { id, path, created };
   }
 
+  delete(id: string): void {
+    const concept = this.read(id);
+    this.checkedPath("index.md");
+    this.checkedPath("log.md");
+    unlinkSync(concept.path);
+    this.rebuildIndex();
+    this.appendLog("Deletion", concept.id, concept.title, concept.type);
+  }
+
   /**
    * 开跑前注入系统提示词的那段摘要：只放「标题 + 概念 ID + 一句描述」。
    * 全文不进提示词——那会把 token 预算烧在模型这趟根本用不上的概念上。
    */
   digest(limit = this.config.recallLimit, maxChars = this.config.recallChars): MemoryDigest {
-    if (!this.config.enabled) return { concepts: 0, chars: 0, text: "" };
-    const all = this.list();
-    if (all.length === 0) return { concepts: 0, chars: 0, text: "" };
-    const shown = all.slice(0, Math.max(limit, 0));
-    const lines = shown.map((meta) => {
-      const description = meta.description ? ` · ${meta.description}` : "";
-      return `- [${meta.title}](/${meta.id}.md) · ${meta.type}${description}`;
-    });
-    const header = `已记住 ${all.length} 个概念${shown.length < all.length ? `（下面是前 ${shown.length} 个）` : ""}：`;
-    const footer = "用 memory_recall id=<概念ID> 读全文；发现新事实用 memory_remember 写回来。";
-    let text = `${header}\n${lines.join("\n")}\n${footer}`;
-    if (text.length > maxChars) text = `${text.slice(0, Math.max(maxChars - 24, 0))}\n…（记忆摘要超过字符上限，已截断）`;
-    return { concepts: shown.length, chars: text.length, text };
+    const lines: string[] = [];
+    let chars = 0;
+    const sentences = new Intl.Segmenter("zh", { granularity: "sentence" });
+    for (const meta of this.list()) {
+      if (lines.length >= Math.floor(limit)) break;
+      const title = meta.title.replace(/\s+/g, " ").trim();
+      const summary = meta.description.replace(/\s+/g, " ").trim();
+      const first = sentences.segment(summary).containing(0)?.segment.trim();
+      const line = `- [${title}](/${meta.id}.md)${first ? ` · ${first}` : ""}`;
+      const size = line.length + (lines.length ? 1 : 0);
+      if (chars + size > maxChars) continue;
+      lines.push(line);
+      chars += size;
+    }
+    return { concepts: lines.length, chars, text: lines.join("\n") };
   }
 
   /** 最小自检：OKF 的硬规则（type 非空、根 index 声明版本、log 有日期分组）。 */
@@ -189,6 +203,12 @@ export class OkfMemory {
     const errors: string[] = [];
     const warnings: string[] = [];
     if (!this.config.enabled) return { ok: true, concepts: 0, errors, warnings };
+    try {
+      this.checkedPath("index.md");
+      this.checkedPath("log.md");
+    } catch (error) {
+      return { ok: false, concepts: 0, errors: [String(error)], warnings };
+    }
     if (!existsSync(this.bundle)) {
       return { ok: true, concepts: 0, errors, warnings: ["记忆 bundle 尚未创建"] };
     }
@@ -197,23 +217,24 @@ export class OkfMemory {
     else {
       const parsed = parseFrontmatter(readFileSync(index, "utf8"));
       const version = parsed.frontmatter?.okf_version;
-      if (!parsed.frontmatter || typeof version !== "string" || version.trim() === "") {
-        errors.push("index.md 必须声明非空的 okf_version");
-      }
+      if (version !== "0.2") errors.push('index.md 必须声明 okf_version: "0.2"');
     }
     const logPath = join(this.bundle, "log.md");
     if (!existsSync(logPath)) errors.push("缺少 log.md");
-    else if (!/^##\s+\d{4}-\d{2}-\d{2}\s*$/m.test(readFileSync(logPath, "utf8"))) {
-      errors.push("log.md 至少需要一个 ## YYYY-MM-DD 日期分组");
-    }
+    else errors.push(...validateLog(readFileSync(logPath, "utf8")));
 
-    const concepts = this.list();
-    for (const meta of concepts) {
-      if (!meta.type) errors.push(`${meta.id}: 概念缺少非空的 type`);
+    const paths = this.walk(errors);
+    for (const path of paths) {
+      const meta = this.metaOf(path);
+      if (!meta) {
+        errors.push(`${relative(this.bundle, path)}: 无法读取概念 frontmatter`);
+        continue;
+      }
+      if (!meta.type.trim()) errors.push(`${meta.id}: 概念缺少非空的 type`);
       if (!meta.title) warnings.push(`${meta.id}: 建议补上 title`);
       if (!meta.description) warnings.push(`${meta.id}: 建议补上 description`);
     }
-    return { ok: errors.length === 0, concepts: concepts.length, errors, warnings };
+    return { ok: errors.length === 0, concepts: paths.length, errors, warnings };
   }
 
   /** 重建根索引：按 type 分组，条目用 bundle 相对链接。 */
@@ -238,7 +259,7 @@ export class OkfMemory {
       "",
       "由 codebase-agent 跨 Run 累积维护的 OKF v0.2 记忆。",
       "",
-      ...sections,
+      ...(sections.length ? sections : ["* [更新日志](/log.md)"]),
     ].join("\n");
     writeFileSync(join(this.bundle, "index.md"), `---\nokf_version: "0.2"\n---\n\n${body}\n`, "utf8");
   }
@@ -253,28 +274,32 @@ export class OkfMemory {
     const titleIndex = lines.findIndex((line) => /^#\s+\S+/.test(line));
     const head = titleIndex === -1 ? ["# 更新日志"] : lines.slice(0, titleIndex + 1);
     const rest = titleIndex === -1 ? [] : lines.slice(titleIndex + 1);
-    const firstGroup = rest.findIndex((line) => /^##\s+/.test(line));
-    let next: string[];
-    if (firstGroup !== -1 && rest[firstGroup].trim() === `## ${today}`) {
-      next = [...head, rest[firstGroup], "", entry, ...rest.slice(firstGroup + 1)];
-    } else {
-      next = [...head, "", `## ${today}`, "", entry, ...rest];
-    }
+    // 按日期插入，即使系统时钟回拨也维持从新到旧的顺序。
+    const heading = `## ${today}`;
+    const position = rest.findIndex((line) => /^##\s+/.test(line) && line.trim() <= heading);
+    const start = position < 0 ? rest.length : position;
+    const remaining = rest[start]?.trim() === heading ? rest.slice(start + 1) : rest.slice(start);
+    const next = [...head, ...rest.slice(0, start), "", heading, "", entry, ...remaining];
     writeFileSync(path, `${next.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`, "utf8");
   }
 
-  /** 概念 ID → bundle 内的绝对路径，顺带挡下目录穿越。 */
-  private absoluteOf(id: string): string {
-    const normalized = normalizeId(id);
-    if (normalized === "" || normalized.startsWith("../") || normalized.includes("/../")) {
-      throw new ToolRuntimeError("MEMORY_PATH_ESCAPE", `概念 ID ${id} 试图跳出记忆 bundle`);
+  /** 从知识包根逐层检查，也拒绝尚未指向现存文件的符号链接。 */
+  private checkedPath(name: string): string {
+    const target = join(this.bundle, name);
+    let path = this.bundle;
+    for (const part of ["", ...name.split("/")]) {
+      path = join(path, part);
+      const entry = lstatSync(path, { throwIfNoEntry: false });
+      if (entry?.isSymbolicLink()) {
+        throw new ToolRuntimeError("MEMORY_PATH_ESCAPE", `知识包路径包含符号链接：${path}`);
+      }
+      if (!entry) return target;
+      const valid = path === target ? entry.isFile() : entry.isDirectory();
+      if (!valid) {
+        throw new ToolRuntimeError("MEMORY_INVALID", `知识包路径类型不符：${path}`);
+      }
     }
-    const candidate = resolve(this.bundle, `${normalized}.md`);
-    const rel = relative(this.bundle, candidate);
-    if (rel.startsWith("..") || isAbsolute(rel)) {
-      throw new ToolRuntimeError("MEMORY_PATH_ESCAPE", `概念 ID ${id} 解析到记忆 bundle 之外`);
-    }
-    return candidate;
+    return path;
   }
 
   private assertEnabled(): void {
@@ -283,10 +308,14 @@ export class OkfMemory {
     }
   }
 
-  private walk(): string[] {
+  private walk(errors?: string[]): string[] {
     const files: string[] = [];
     const visit = (directory: string): void => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        if (entry.isSymbolicLink()) {
+          errors?.push(`知识包包含符号链接：${relative(this.bundle, join(directory, entry.name))}`);
+          continue;
+        }
         if (entry.isDirectory()) {
           if (!SKIP_DIRS.has(entry.name)) visit(join(directory, entry.name));
           continue;
@@ -295,6 +324,9 @@ export class OkfMemory {
         files.push(join(directory, entry.name));
       }
     };
+    if (lstatSync(this.bundle).isSymbolicLink()) {
+      throw new ToolRuntimeError("MEMORY_PATH_ESCAPE", "知识包根不能是符号链接");
+    }
     visit(this.bundle);
     return files;
   }
@@ -321,9 +353,42 @@ export class OkfMemory {
   }
 }
 
-/** 概念 ID 归一化：去掉前导 / 与末尾 .md，统一用 / 分隔。 */
+/** 先校验相对路径，再去掉可选的 Markdown 后缀。 */
 export function normalizeId(id: string): string {
-  return id.trim().replace(/^\/+/, "").replace(/\/+$/, "").replace(/\.md$/i, "");
+  const raw = id.trim();
+  const normalized = raw.replace(/\/+$/, "").replace(/\.md$/i, "");
+  const parts = normalized.split("/");
+  if (win32.isAbsolute(raw) || /^[A-Za-z]:/.test(raw) || raw.includes("\\") ||
+      parts.some((part) => !part || part === "." || part === "..")) {
+    throw new ToolRuntimeError("MEMORY_PATH_ESCAPE", `概念 ID 必须是知识包内的相对路径：${id}`);
+  }
+  if (parts.some((part) => RESERVED.has(part.toLowerCase())) ||
+      RESERVED.has(`${parts.at(-1)}.md`.toLowerCase())) {
+    throw new ToolRuntimeError("MEMORY_INVALID", `概念 ID 使用了保留文件名：${id}`);
+  }
+  return normalized;
+}
+
+function validateLog(content: string): string[] {
+  const errors: string[] = [];
+  const groups = content.split(/^##[ \t]+/m).slice(1);
+  if (!groups.length) errors.push("log.md 缺少日期分组");
+  let previous: string | undefined;
+  for (const group of groups) {
+    const [heading, ...body] = group.split(/\r?\n/);
+    const date = heading.trim();
+    const timestamp = Date.parse(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(timestamp) ||
+        new Date(timestamp).toISOString().slice(0, 10) !== date) {
+      errors.push(`log.md 日期无效：${date}`);
+    }
+    if (previous && date >= previous) errors.push(`log.md 日期须从新到旧且不重复：${date}`);
+    if (!body.some((line) => /^\s*(?:[-*+]|\d+[.)])[ \t]+\S/.test(line))) {
+      errors.push(`log.md 日期组缺少条目：${date}`);
+    }
+    previous = date;
+  }
+  return errors;
 }
 
 export function parseFrontmatter(raw: string): {

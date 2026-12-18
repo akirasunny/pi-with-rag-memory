@@ -11,7 +11,11 @@ import { integer, optionalText, text } from "./args.js";
  * 所以不经沙箱的仓库路径校验，路径安全由 OkfMemory 自己保证。
  */
 export function createMemoryTools(memory: OkfMemory, options: { requireConfirmation: boolean }): ManagedTool[] {
-  return [createMemoryRecallTool(memory), createMemoryRememberTool(memory, options.requireConfirmation)];
+  return [
+    createMemoryRecallTool(memory),
+    createMemoryRememberTool(memory, options.requireConfirmation),
+    createMemoryDeleteTool(memory, options.requireConfirmation),
+  ];
 }
 
 export function createMemoryRecallTool(memory: OkfMemory): ManagedTool {
@@ -143,6 +147,31 @@ export function createMemoryRememberTool(memory: OkfMemory, requireConfirmation:
         `落盘：${result.path}\n` +
         `index.md 与 log.md 已同步；下一次 Run 开工前会自动回读。`
       );
+    },
+  };
+}
+
+function createMemoryDeleteTool(memory: OkfMemory, requireConfirmation: boolean): ManagedTool {
+  return {
+    metadata: {
+      internalName: "memory_delete",
+      description: "按概念 ID 删除当前项目的一条长期记忆，同步索引并记录删除历史。",
+      version: "2.0.0",
+      parameters: Type.Object({
+        id: Type.String({ description: "待删除的概念 ID，例如 concepts/login-flow", minLength: 1 }),
+      }, { additionalProperties: false }),
+      risk: "write",
+      permissions: ["memory:write"],
+      requiresConfirmation: requireConfirmation,
+      timeoutMs: 5000,
+      maxRetries: 0,
+      idempotent: false,
+      source: "local",
+    },
+    async handler({ args }) {
+      const id = text(args, "id");
+      memory.delete(id);
+      return `已删除概念 ${id}`;
     },
   };
 }

@@ -146,6 +146,7 @@ const RULES: Record<string, ContractRule[]> = {
   git_diff: [pathMustBeRelative("path")],
   git_status: [],
   memory_recall: [memoryIdMustStayInsideBundle()],
+  memory_delete: [memoryIdMustStayInsideBundle()],
   memory_remember: [memoryIdMustStayInsideBundle()],
   rag_query: [ragQuestionMustNotBeBlank()],
 };

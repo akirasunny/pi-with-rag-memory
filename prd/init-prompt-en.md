@@ -10,7 +10,19 @@ are lost when the Run ends, so the next Run must read everything again from scra
 Add **long-term memory** to this Agent: retain concepts about the codebase across Runs and
 **persist them as Open Knowledge Format (OKF v0.2) documents**, automatically recalling them before the next Run begins rather than relying solely on the model to initiate recall.
 
-Acceptance criterion in one sentence: **Using the same memory bundle, Run A writes a concept, and Run B retrieves it without rereading the code.**
+Cross-run persistence criterion: **Using the same memory bundle, Run A writes a concept, and Run B retrieves it without rereading the code.**
+
+## Assignment acceptance and submission
+
+Support four actions for the active project: persist a record, find and read it by project, update that same record, and delete it. A fresh session must resolve the same project's records; two projects may use the same concept ID independently. Tool names are flexible. The existing Markdown OKF bundle can satisfy persistence without a vector database.
+
+| Verification step | Observable result | Required screenshot |
+|---|---|---|
+| Read the current project's session test file and test instructions. Save the test path, runnable command, and source references. | The write completes and the answer returns the actual saved concept path. | 1. Initial persisted record, sources, and storage path |
+| Close the session. In a new session for the same project, find the session test entry in memory, read it, then check whether the recalled file exists. | The answer shows the remembered path and command followed by the independent filesystem check. | 2. Query result, comparison with the current project, and answer |
+| Move the session test to `tests/auth/test_session.py`, update the test instructions, and execute the new test command. Update the existing memory record from the observed result. | A subsequent answer gives the updated path, command, sources, and actual test outcome under the original record ID. | 3. Updated answer after the migration |
+
+Submit runnable code and all three screenshots from an actual run. Verify deletion separately after capturing screenshot 3: after an approved delete, a fresh session cannot list, search, read, or automatically recall the deleted record. Preserve the audit and change history. The six technical deliverables below support this assignment workflow.
 
 ## Six Required Deliverables
 
@@ -29,11 +41,12 @@ Acceptance criterion in one sentence: **Using the same memory bundle, Run A writ
    - Recommended frontmatter fields: `type`, `title`, `description`, `tags`, `generated: { by, at }`;
      optional fields: `resource`, `status`, and `sources`. `generated.by` must follow the OKF actor convention (e.g., `codebase-agent/2.0.0`).
 
-3. **Two Governed Tools `src/tools/memory.ts`**
+3. **Governed Memory Tools `src/tools/memory.ts`**
    - `memory_recall` (risk=read): search when `query` is provided, return the full concept when `id` is provided, or list existing concept summaries when neither is provided.
      Results must include concept IDs so that the full content can subsequently be retrieved by ID.
    - `memory_remember` (risk=write): create or update a concept using OKF frontmatter.
-   - Both tools must be registered with `ToolRegistry` and added to `policy.agent_tool_allowlist` and
+   - Add a governed delete action by concept ID. Scope every memory operation, including the pre-run digest, to the active project. Apply write permissions and confirmation to deletion.
+   - All memory tools must be registered with `ToolRegistry` and added to `policy.agent_tool_allowlist` and
      `policy.role_permissions` (`memory:read` / `memory:write`) in `config/platform.yaml`.
      Register their semantic rules in `src/contract.ts` (the self-check requires a path entry for every registered tool, even if it is an empty array).
    - All invocations must go through `ToolRuntime`, follow the existing audit logging process, and remain subject to `gate` and approval constraints. Do not bypass the governance layer.
@@ -72,6 +85,8 @@ Acceptance criterion in one sentence: **Using the same memory bundle, Run A writ
 4. Validate using `pi-okf`: `node <pi-okf>/bin/pi-okf.js validate memory/okf` returns exit code 0 (or only soft warnings),
    with no hard errors.
 5. Compare the old and new code: use `git status` or a file list to clearly identify which files were added and which were modified.
+
+6. Complete the three assignment verification steps above, confirm project isolation and deletion, and submit runnable code with the three screenshots.
 
 ## Test Commands
 

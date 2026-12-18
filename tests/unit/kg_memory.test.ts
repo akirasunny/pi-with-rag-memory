@@ -1,7 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse, stringify } from "yaml";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { buildPlatform, executionContext, type Platform } from "../../src/platform.js";
 import { parseFrontmatter } from "../../src/memory.js";
 import { renderSystemPrompt } from "../../src/pi/prompt-client.js";
 import { createWorkspaceHarness } from "./helpers/workspace.js";
@@ -21,6 +25,32 @@ const LOGIN_CONCEPT = {
 };
 
 describe("长期记忆（OKF）", () => {
+  it.each([
+    { name: "省略配置", memory: undefined, enabled: false },
+    { name: "显式关闭", memory: { enabled: false, bundle: "../memory/okf" }, enabled: false },
+    { name: "空知识包", memory: { bundle: "../memory/okf" }, enabled: true },
+  ])("$name 时平台可以启动", async ({ memory, enabled }) => {
+    const root = mkdtempSync(join(tmpdir(), "pi-memory-config-"));
+    const workspace = join(root, "repo");
+    const bundle = join(root, "memory", "okf");
+    mkdirSync(workspace);
+    if (enabled) mkdirSync(bundle, { recursive: true });
+    cpSync("config", join(root, "config"), { recursive: true });
+    const configPath = join(root, "config", "platform.yaml");
+    const raw = parse(readFileSync(configPath, "utf8"));
+    raw.memory = memory;
+    writeFileSync(configPath, stringify(raw));
+    const platform = await buildPlatform({ configPath, workspace });
+    try {
+      expect(platform.config.memory).toEqual({
+        enabled, bundle, recallLimit: 20, recallChars: 4000, requireConfirmation: true,
+      });
+      expect(platform.memory.digest()).toEqual({ concepts: 0, chars: 0, text: "" });
+    } finally {
+      await platform.close();
+    }
+  });
+
   it("memory_remember 把概念落成合法 OKF 文档，并同步 index.md / log.md", async () => {
     const harness = createWorkspaceHarness();
     const result = await harness.approveAndRun("memory_remember", LOGIN_CONCEPT);
@@ -44,6 +74,59 @@ describe("长期记忆（OKF）", () => {
     expect(log).toContain("**Creation**");
 
     expect(harness.platform.memory.validate().ok).toBe(true);
+  });
+
+  it("同一概念更新后索引去重，日志保留创建与更新", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };
+    expect(memory.remember(input).created).toBe(true);
+    const logPath = join(memory.bundle, "log.md");
+    const original = readFileSync(logPath, "utf8");
+    writeFileSync(logPath, original.replace(/^## /m, "## 9999-01-01\n* 未来的记录\n\n## "));
+    expect(memory.remember({ ...input, title: "新标题", type: "Architecture" }).created).toBe(false);
+    const index = readFileSync(join(memory.bundle, "index.md"), "utf8");
+    expect(index.match(/\(\/concepts\/login-flow\.md\)/g)).toHaveLength(1);
+    expect(index).toContain("# Architecture\n\n* [新标题]");
+    const log = readFileSync(join(memory.bundle, "log.md"), "utf8");
+    expect(log).toMatch(/9999-01-01[\s\S]+\*\*Update\*\*[\s\S]+\*\*Creation\*\*/);
+    expect(memory.read(input.id).generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(memory.validate().errors).toEqual([]);
+  });
+
+  it("非法概念路径不能读取或创建知识包", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    for (const id of ["/concept", "C:/concept", "concepts/../demo", "concepts/..", "index", "docs/LOG.md"]) {
+      expect(() => memory.read(id)).toThrow();
+      expect(() => memory.remember({ ...LOGIN_CONCEPT, id, generatedBy: "codebase-agent/2.0.0" })).toThrow();
+    }
+    expect(existsSync(memory.bundle)).toBe(false);
+  });
+
+  it.each(["index.md", "log.md", "concepts"])("写入前检查符号链接 %s", (name) => {
+    const harness = createWorkspaceHarness();
+    const { memory } = harness.platform;
+    mkdirSync(memory.bundle, { recursive: true });
+    symlinkSync(harness.workspace, join(memory.bundle, name));
+    expect(() => memory.remember({ ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" })).toThrow(/符号链接/);
+    expect(existsSync(join(memory.bundle, LOGIN_CONCEPT.id + ".md"))).toBe(false);
+    expect(memory.validate().ok).toBe(false);
+    if (name === "concepts") expect(() => memory.read(LOGIN_CONCEPT.id)).toThrow(/符号链接/);
+  });
+
+  it("校验汇总损坏的概念、版本和日期分组", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    mkdirSync(memory.bundle, { recursive: true });
+    writeFileSync(join(memory.bundle, "broken.md"), "---\ntype: [\n---");
+    writeFileSync(join(memory.bundle, "blank.md"), '---\ntype: "  "\n---');
+    writeFileSync(join(memory.bundle, "index.md"), '---\nokf_version: "0.1"\n---');
+    writeFileSync(join(memory.bundle, "log.md"), "## 2026-01-01\n* old\n## 2026-02-30\n");
+    const report = memory.validate();
+    expect(report.ok).toBe(false);
+    expect(report.concepts).toBe(2);
+    const details = report.errors.join("\n");
+    for (const problem of ["broken.md", "blank", "okf_version", "日期无效", "从新到旧", "缺少条目"]) {
+      expect(details).toContain(problem);
+    }
   });
 
   it("memory_recall 支持 query 检索与 id 读全文", async () => {
@@ -84,7 +167,26 @@ describe("长期记忆（OKF）", () => {
     expect(bundle.prompt).toContain("## 长期记忆（OKF 知识包）");
     expect(bundle.prompt).toContain("登录调用链");
     expect(bundle.prompt).toContain("/concepts/login-flow.md");
-    expect(bundle.memory?.concepts).toBe(1);
+    const digest = harness.platform.memory.digest();
+    expect(bundle.prompt.endsWith(digest.text)).toBe(true);
+    expect(bundle.prompt).not.toContain(LOGIN_CONCEPT.body);
+    expect(bundle.memory).toEqual({ concepts: 1, chars: digest.text.length });
+  });
+
+  it("摘要只计入完整条目，超长条目不挡住后面的短条目", () => {
+    const { memory } = createWorkspaceHarness().platform;
+    const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };
+    memory.remember({ ...input, id: "a", title: "很长".repeat(100) });
+    memory.remember({ ...input, id: "b", title: "短", description: "第一句。第二句。" });
+    memory.remember({ ...input, id: "c", title: "短", description: "第一句。第二句。" });
+    const line = "- [短](/b.md) · 第一句。";
+    const both = line + "\n" + line.replace("/b.md", "/c.md");
+    expect(memory.digest(2, both.length)).toEqual({ concepts: 2, chars: both.length, text: both });
+    expect(memory.digest(2, both.length - 1).text).toBe(line);
+    expect(memory.digest(1, both.length).text).toBe(line);
+    for (const digest of [memory.digest(2, line.length - 1), memory.digest(0, 1000)]) {
+      expect(digest).toEqual({ concepts: 0, chars: 0, text: "" });
+    }
   });
 
   it("跨会话回读：Run A 写进去，Run B 不重读代码也能取回来", async () => {
@@ -102,3 +204,62 @@ describe("长期记忆（OKF）", () => {
     expect(String(recall.content)).toContain("concepts/login-flow");
   });
 });
+
+it("项目隔离覆盖查询、摘要、更新、审批执行和删除", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-projects-"));
+  const original = join(root, "original");
+  const other = join(root, "other");
+  mkdirSync(original);
+  mkdirSync(other);
+  cpSync("config", join(root, "config"), { recursive: true });
+  const configPath = join(root, "config", "platform.yaml");
+  const raw = parse(readFileSync(configPath, "utf8"));
+  raw.sandbox.root = original;
+  writeFileSync(configPath, stringify(raw));
+  const a = await buildPlatform({ configPath });
+  const b = await buildPlatform({ configPath, workspace: other });
+  const invoke = (platform: Platform, modelName: string, args: Record<string, unknown>, role = "maintainer") =>
+    platform.runtime.invoke({ modelName, args, toolCallId: randomUUID(), context: executionContext({
+      userId: "author", tenantId: "tenant", roles: [role], traceId: randomUUID(),
+      requestId: randomUUID(), workspace: platform.sandbox.root,
+    }) });
+  async function approved(platform: Platform, name: string, args: Record<string, unknown>) {
+    const pending = await invoke(platform, name, args);
+    expect(pending.approvalId).toBeTruthy();
+    platform.store.decideApproval(pending.approvalId!, "approve", "operator");
+    expect((await platform.runtime.executeApproval(pending.approvalId!)).ok).toBe(true);
+  }
+  const { id } = LOGIN_CONCEPT;
+  await approved(a, "memory_remember", LOGIN_CONCEPT);
+  expect(b.memory.list()).toEqual([]);
+  await approved(b, "memory_remember", { ...LOGIN_CONCEPT, title: "第二项目" });
+  await approved(b, "memory_remember", { ...LOGIN_CONCEPT, title: "更新标题" });
+  expect(a.memory.read(id).title).toBe(LOGIN_CONCEPT.title);
+  expect(b.memory.digest().text).toContain("更新标题");
+  expect((await invoke(b, "memory_recall", { query: "更新标题" }, "reviewer")).content).toContain(id);
+  expect((await invoke(b, "memory_delete", { id }, "reviewer")).ok).toBe(false);
+  const rejected = await invoke(b, "memory_delete", { id });
+  b.store.decideApproval(rejected.approvalId!, "reject", "operator");
+  expect((await b.runtime.executeApproval(rejected.approvalId!)).ok).toBe(false);
+  const pending = await invoke(b, "memory_delete", { id });
+  expect(b.memory.read(id).title).toBe("更新标题");
+  b.store.decideApproval(pending.approvalId!, "approve", "operator");
+  expect((await a.runtime.executeApproval(pending.approvalId!)).code).toBe("APPROVAL_BINDING_MISMATCH");
+  const reopened = await buildPlatform({ configPath, workspace: other });
+  expect((await reopened.runtime.executeApproval(pending.approvalId!)).ok).toBe(true);
+  expect(reopened.memory.digest().concepts).toBe(0);
+  expect((await invoke(reopened, "memory_recall", { id })).code).toBe("MEMORY_NOT_FOUND");
+  expect(readFileSync(join(b.memory.bundle, "log.md"), "utf8")).toContain("**Deletion**");
+  const emptyIndex = readFileSync(join(b.memory.bundle, "index.md"), "utf8");
+  expect(emptyIndex).not.toContain(id);
+  expect(emptyIndex).toContain("(/log.md)");
+  expect(reopened.store.listAudit()).toContainEqual(expect.objectContaining({
+    tool_name: "memory_delete", status: "success",
+  }));
+  const cli = (workspace: string, args: string[]) => execFileSync(process.execPath, [
+    "--import", "tsx", "src/cli.ts", "--config", configPath, "--dir", workspace, ...args,
+  ], { encoding: "utf8" });
+  expect(cli(other, ["invoke", "memory_recall", "{}"])).not.toContain(id);
+  expect(cli(original, ["invoke", "memory_recall", JSON.stringify({ id })])).toContain(LOGIN_CONCEPT.title);
+  expect(a.memory.read(id).title).toBe(LOGIN_CONCEPT.title);
+}, 60_000);

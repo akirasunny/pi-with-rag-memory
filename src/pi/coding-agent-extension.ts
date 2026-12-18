@@ -27,8 +27,6 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
   let context: ExecutionContext | undefined;
   let guard: LoopGuard | undefined;
   let managedToolNames = new Set<string>();
-  let governedPrompt: string | undefined;
-  let governedHash: string | undefined;
   const traceId = randomUUID();
   let contextRenders = 0;
   let deciderSelection: DeciderSelection | undefined;
@@ -41,7 +39,7 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
   pi.on("session_start", async (_event, ctx) => {
     platform = await buildPlatform({
       configPath: flag("managed-config") ?? process.env.PLATFORM_CONFIG,
-      workspace: flag("managed-dir") ?? process.env.PLATFORM_WORKSPACE,
+      workspace: flag("managed-dir") ?? process.env.PLATFORM_WORKSPACE ?? (flag("managed-task") ? undefined : ctx.cwd),
       // pi 的 session_start 拿不到用户那句目标，所以这里不能按关键词路由，只能点名。
       // 点名的收益是后面三个开关都不用写：仓库、脚本、预算、审批口径全在任务条目里。
       task: flag("managed-task"),
@@ -111,7 +109,11 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
       "info",
     );
 
-    const bundle = await renderSystemPrompt(platform.config, runContext, platform.memory);
+  });
+
+  pi.on("before_agent_start", async (event) => {
+    if (!platform || !context) return undefined;
+    const bundle = await renderSystemPrompt(platform.config, context, platform.memory);
     platform.store.addTrace({
       traceId,
       eventType: "prompt_rendered",
@@ -131,23 +133,17 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
         payload: { source: "pi", concepts: bundle.memory.concepts, chars: bundle.memory.chars },
       });
     }
-    governedPrompt = bundle.prompt;
-    governedHash = bundle.contentHash;
-  });
-
-  pi.on("before_agent_start", (event) => {
-    if (!platform || !governedPrompt) return undefined;
     // pi 自带一套编码提示词，我们那份治理规则追加在后面；
     // 这里把交出去的那一份也留一条底，事后能核对模型收到的到底是哪版规则。
-    const assembled = `${event.systemPrompt}\n\n${governedPrompt}`;
+    const assembled = `${event.systemPrompt}\n\n${bundle.prompt}`;
     platform.store.addTrace({
       traceId,
       eventType: "prompt_delivered",
       payload: {
         pi_chars: event.systemPrompt.length,
-        governed_chars: governedPrompt.length,
+        governed_chars: bundle.prompt.length,
         delivered_hash: sha256(assembled),
-        governed_hash: governedHash,
+        governed_hash: bundle.contentHash,
       },
     });
     return { systemPrompt: assembled };

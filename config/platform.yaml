@@ -121,6 +121,7 @@ policy:
       - git_diff
       - git_status
       - memory_recall
+      - memory_delete
       - memory_remember
       - rag_query
 

@@ -60,7 +60,7 @@ export async function renderSystemPrompt(
 function withMemoryDigest(config: PlatformConfig, base: PromptBundle, memory?: OkfMemory): PromptBundle {
   if (!memory || !config.memory.enabled) return base;
   const digest = memory.digest(config.memory.recallLimit, config.memory.recallChars);
-  if (digest.text === "") return base;
+  if (digest.text === "") return { ...base, memory: { concepts: 0, chars: 0 } };
   const prompt =
     `${base.prompt}\n\n## 长期记忆（OKF 知识包）\n\n` +
     `下面是跨 Run 累积的概念，开工前先当既有事实读；与仓库当前代码冲突时以代码为准，并更新对应概念。\n\n` +
