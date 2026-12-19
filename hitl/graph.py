@@ -1,7 +1,7 @@
-"""审批工作流本体：一张 LangGraph 图，人在回路落在 request_human 节点的 interrupt 上。
+"""LangGraph approval workflow. request_human pauses at an interrupt.
 
-pi 侧不直接碰这张图，它只发 HTTP（见 service.py）。图的状态全部由 checkpointer 落盘，
-所以"服务重启，未决审批还在"这件事不用我们写一行存储代码。
+pi communicates through service.py over HTTP. The checkpointer persists graph
+state so pending approvals survive service restarts.
 """
 
 from __future__ import annotations
@@ -32,11 +32,11 @@ class Ticket(TypedDict, total=False):
 
 
 def check_eligible(state: Ticket) -> dict:
-    """第一道门：这单连人都没找对，就不必打扰人——审批名单是空的，或者发起人群里没人能批。"""
+    """Check that the requester has an eligible role before asking for human review."""
     approvers = state.get("approvers") or []
     roles = state.get("roles") or []
     if not approvers:
-        # 名单为空 = 这类任务根本没打算有人批。宁可开不了工，也不要"看起来有人把关"。
+        # An empty role list disables approval for this task.
         return {
             "status": "rejected",
             "code": "NO_APPROVER_CONFIGURED",
@@ -52,7 +52,7 @@ def check_eligible(state: Ticket) -> dict:
 
 
 def request_human(state: Ticket) -> dict:
-    """图在这里停住，把审批单抛给 HTTP；人给出的答复从 interrupt 的返回值里回来。"""
+    """Pause for an HTTP decision and resume with the human response from interrupt."""
     decision = interrupt(
         {
             "kind": "approval",
@@ -76,7 +76,7 @@ def request_human(state: Ticket) -> dict:
 
 
 def check_approver(state: Ticket) -> dict:
-    """第二道门：批的人得对得上规则——审批人不能是发起人本人，且必须落在审批名单里。"""
+    """Require an eligible reviewer distinct from the requester."""
     if state.get("code") not in ("approve", "reject"):
         return {"status": "rejected", "code": "INVALID_DECISION", "feedback": "答复里 action 既不是 approve 也不是 reject"}
     if not state.get("decided_by") or state["decided_by"] == state.get("user_id"):

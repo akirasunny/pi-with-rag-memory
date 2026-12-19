@@ -1,29 +1,28 @@
 import type { ExecutionContext, RegisteredTool } from "./domain.js";
 
 /**
- * 工具契约。分两层，两层的写法不一样，因为受众不一样：
+ * Tool contracts have two layers.
  *
- * 第一层是声明式边界，直接写在每件工具的 TypeBox 参数定义里（minimum、maximum、minLength、minItems）。
- * 模型只看得到这份 schema——它是参数的说明书，也是上游校验器的依据，所以能写在这里的边界一定要写在这里。
+ * TypeBox parameters declare bounds such as minimum, maximum, minLength, and minItems. The model reads
+ * the same schema used for upstream validation.
  *
- * 第二层是语义规则，住在这个文件里。它们要拦的是"schema 全对、沙箱也放行，但这次调用注定办不成事"的参数：
- * 绝对路径、以 / 开头的 glob、编译不出来的正则、空操作补丁。这类事实 JSON Schema 表达不了，
- * 只能由懂业务的人写成代码，所以它必须集中、可清点、能在启动时自检。
+ * Centralize semantic rules here for arguments that pass schema and sandbox checks but cannot work, such
+ * as absolute paths, rooted globs, invalid regexes, or no-op patches. Check the rules at startup.
  */
 
 export interface ContractRule {
-  /** 审计与回喂都靠它筛：契约层统一 CONTRACT_ 前缀，一眼分得清是契约拦的、策略拦的还是工具自己报的。 */
+  /** The CONTRACT_ prefix identifies contract rejections in audit records and model feedback. */
   code: string;
-  /** 这条规则读哪几个字段。启动自检据此抓字段名手误。 */
+  /** Fields read by the rule. Startup checks detect misspelled names. */
   fields: string[];
-  /** 给人看的一句话：这条规则为什么存在。cli contract 会把它打出来。 */
+  /** Human-readable rationale printed by the contract CLI. */
   why: string;
   violated(args: Record<string, unknown>, context: ExecutionContext): boolean;
-  /** 违规时念给模型听的那句：点名哪个字段、给出正确的写法。回喂的质量全看这句话。 */
+  /** Feedback names the offending field and explains how the model can correct it. */
   message(args: Record<string, unknown>, context: ExecutionContext): string;
 }
 
-/** 路径字段必须是相对工作区根目录的形式。 */
+/** Require paths relative to the workspace root. */
 function pathMustBeRelative(field: string): ContractRule {
   return {
     code: "CONTRACT_PATH_MUST_BE_RELATIVE",
@@ -36,7 +35,7 @@ function pathMustBeRelative(field: string): ContractRule {
   };
 }
 
-/** 读文件的工具不许指目录。 */
+/** Reject directory paths for file-reading tools. */
 function pathMustNotBeDirectory(field: string, alternative: string): ContractRule {
   return {
     code: "CONTRACT_PATH_IS_DIRECTORY",
@@ -49,7 +48,7 @@ function pathMustNotBeDirectory(field: string, alternative: string): ContractRul
   };
 }
 
-/** glob 是拿相对路径去匹配的，以 / 开头永远命中不了。 */
+/** A glob starting with / cannot match a workspace-relative path. */
 function globMustMatchRelativePaths(field: string): ContractRule {
   return {
     code: "CONTRACT_GLOB_NEVER_MATCHES",
@@ -62,7 +61,7 @@ function globMustMatchRelativePaths(field: string): ContractRule {
   };
 }
 
-/** literal 为 false 时 pattern 要能编译成正则。 */
+/** When literal is false, pattern must compile as a regular expression. */
 function searchPatternMustCompile(): ContractRule {
   return {
     code: "CONTRACT_PATTERN_NOT_REGEX",
@@ -78,7 +77,7 @@ function searchPatternMustCompile(): ContractRule {
   };
 }
 
-/** 一批 edits 不许全是空操作。 */
+/** Reject a batch consisting entirely of no-op edits. */
 function patchMustChangeSomething(): ContractRule {
   return {
     code: "CONTRACT_PATCH_NO_CHANGES",
@@ -94,7 +93,7 @@ function patchMustChangeSomething(): ContractRule {
   };
 }
 
-/** run_command 的 command 不许只有空白。 */
+/** Reject whitespace-only run_command input. */
 function commandMustNotBeBlank(): ContractRule {
   return {
     code: "CONTRACT_COMMAND_BLANK",
@@ -105,7 +104,7 @@ function commandMustNotBeBlank(): ContractRule {
   };
 }
 
-/** rag_query 的 question 不许只有空白：空问题起得了子进程，却只会召回一堆无关证据。 */
+/** Reject blank rag_query questions before starting a subprocess and retrieving irrelevant evidence. */
 function ragQuestionMustNotBeBlank(): ContractRule {
   return {
     code: "CONTRACT_RAG_QUESTION_BLANK",
@@ -116,7 +115,7 @@ function ragQuestionMustNotBeBlank(): ContractRule {
   };
 }
 
-/** 记忆概念 ID 必须是 bundle 内的相对路径形式。 */
+/** Require a concept ID relative to the memory bundle. */
 function memoryIdMustStayInsideBundle(): ContractRule {
   return {
     code: "CONTRACT_MEMORY_ID_ESCAPE",
@@ -151,14 +150,14 @@ const RULES: Record<string, ContractRule[]> = {
   rag_query: [ragQuestionMustNotBeBlank()],
 };
 
-/** 所有工具共用的路径类规则由各自的 fields 点名，这里只按工具名取。 */
+/** Select shared path rules by tool name. Each rule declares the fields it checks. */
 export function contractRulesFor(internalName: string): ContractRule[] {
   return RULES[internalName] ?? [];
 }
 
 /**
- * 语义契约的唯一入口。返回 undefined 表示这次参数在语义上成立；
- * 返回的那条 { code, reason } 既写进审计，也原样回喂给模型。
+ * Return undefined for valid arguments. Otherwise record { code, reason } in the audit and return the
+ * same rejection to the model.
  */
 export function findContractBreach(
   tool: RegisteredTool,
@@ -172,14 +171,13 @@ export function findContractBreach(
 }
 
 /**
- * 启动自检。契约写错与规则失效都是"看起来一切正常、真要拦时一句都没拦住"的故障，
- * 所以这里在装配阶段就把它们念出来，而不是等模型跑到第 5 轮才发现。
+ * Detect invalid or ineffective contracts during platform assembly.
  */
 export function verifyContracts(tools: RegisteredTool[]): string[] {
   return [...verifyToolSchemas(tools), ...verifyContractRules(tools)];
 }
 
-/** 参数定义本身的检查：模型看得见的每一栏都要说清边界。 */
+/** Check that model-visible parameter definitions declare their bounds. */
 export function verifyToolSchemas(tools: RegisteredTool[]): string[] {
   const problems: string[] = [];
   for (const tool of tools) {
@@ -210,7 +208,7 @@ export function verifyToolSchemas(tools: RegisteredTool[]): string[] {
   return problems;
 }
 
-/** 语义规则一侧的检查：规则指向的工具与字段必须真实存在，否则它就是死代码。 */
+/** Check that every semantic rule refers to a registered tool and existing fields. */
 export function verifyContractRules(tools: RegisteredTool[]): string[] {
   const problems: string[] = [];
   const byName = new Map(tools.map((tool) => [tool.metadata.internalName, tool]));
@@ -241,8 +239,7 @@ export function verifyContractRules(tools: RegisteredTool[]): string[] {
 }
 
 /**
- * 打印契约：交付前先把"模型能看到什么"摊在桌面上对一遍。
- * cli contract 与讲稿里的契约表都出自这里。
+ * Render the model-visible contract for the CLI and its documentation.
  */
 export interface ContractFieldView {
   name: string;
@@ -287,8 +284,7 @@ export function renderContract(tools: RegisteredTool[]): ContractView[] {
 }
 
 /**
- * 单件工具的契约一句话说明。INVALID_ARGUMENT 的那段回喂文案用它：
- * 上游校验器只说"这个字段不合格"，这一句补上"合格长什么样"。
+ * Describe the expected arguments in INVALID_ARGUMENT feedback alongside the validator's error.
  */
 export function describeContractFor(tool: RegisteredTool): string {
   const fields = renderContract([tool])[0].fields;

@@ -18,7 +18,7 @@ function matchesPattern(relPath: string, pattern: string): boolean {
   return relPath === pattern || matchesGlob(relPath, pattern);
 }
 
-/** 行号前缀与 pi 的 read 工具同形：`  42| ` 表示文件第 42 行。 */
+/** Use pi's read-tool format for line numbers. For example, `  42| ` introduces line 42. */
 function numbered(lines: string[], startLine: number): string {
   const width = String(startLine + lines.length).length;
   return lines.map((line, index) => `${String(startLine + index).padStart(width)}| ${line}`).join("\n");

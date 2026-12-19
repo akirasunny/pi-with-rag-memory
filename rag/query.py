@@ -1,20 +1,19 @@
-"""查询脚本（服务第二部分）：带参数调用 RAG，混合检索 + 生成带引用的回答。
+"""Query the RAG backend and optionally generate a cited answer.
 
-检索方式（参考 4-4）：
-  hybrid（默认）= BGE 向量 + BM25 关键词各召回 candidate_k 条，RRF 融合取 top_k
-  vector         = 只用 BGE 向量
-  bm25           = 只用 BM25 关键词
+hybrid (default) retrieves candidate_k BGE and BM25 hits per retriever, then
+returns the top_k after reciprocal rank fusion. vector and bm25 run independently.
 
-用法：
+Examples:
   python query.py --question "会话的有效期是多少分钟？"
   python query.py -q "embo-01 的维度" --mode bm25 --top-k 3
-  python query.py -q "..." --no-llm          # 只看召回，不调模型
-  python query.py -q "..." --doc-type code   # 元数据过滤
-  python query.py -q "..." --json            # 机器可读：答案 + 引用来源追溯（供工具/程序调用）
+  python query.py -q "..." --no-llm          # Retrieval only
+  python query.py -q "..." --doc-type code   # Filter by metadata
+  python query.py -q "..." --json            # Machine-readable answer and citations
 
---json 只向 stdout 输出一个 JSON 对象，字段：
-  question / mode / top_k / answer（--no-llm 或 LLM 失败时为 null）/ llm_error（正常时 null）
-  citations[]：{ index, file, heading, score, snippet }，index 与 answer 里的 [编号] 一一对应。
+--json writes a single object to stdout with question, mode, top_k, answer
+(null when generation is skipped or fails), and llm_error (null on success).
+The index in each citations[] entry identifies its numbered reference in the
+answer. Entries also include file, heading, score, and snippet.
 """
 
 from __future__ import annotations
@@ -117,7 +116,7 @@ def main() -> None:
                 from rag.llm import ask, build_llm
 
                 answer = ask(build_llm(), prompt)
-            except Exception as exc:  # 保留召回结果，并避免把供应商的原始响应写入审计。
+            except Exception as exc:  # Keep retrieved evidence while excluding the provider's raw response from the audit.
                 payload["llm_error"] = f"Generation provider unavailable ({type(exc).__name__})"
             else:
                 refs = {int(i) for i in re.findall(r"\[(\d+)\]", answer)}

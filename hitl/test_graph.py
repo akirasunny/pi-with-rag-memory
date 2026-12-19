@@ -1,8 +1,7 @@
-"""审批图本身的规则测试：不起 HTTP、不连 pi，直接问这张图。
+"""Test approval rules directly on the graph, independently of HTTP and pi.
 
-这一层要守住的只有一句话：谁能批、能不能自己批、批成什么样，全写在图里，
-不在 TypeScript 那侧，也不在服务那侧。所以这些规则必须在这张图上验，
-换个门面（HTTP、CLI、以后再加的 Web 页）才不用重测一遍。
+Eligibility, self-approval, and decision outcomes belong to the graph and
+apply to every client.
 """
 
 from __future__ import annotations
@@ -41,7 +40,7 @@ def test_eligible_when_initiator_holds_a_role_on_the_roster():
 def test_reject_before_bothering_a_human_when_no_one_can_approve():
     from graph import check_eligible
 
-    # 名单是 [maintainer, tech_lead] 时，只有 reviewer 身份的人发起，这张单没人有资格批。
+    # A reviewer-only requester has no eligible role in [maintainer, tech_lead].
     out = check_eligible(new_ticket(roles=["reviewer"], approvers=["maintainer", "tech_lead"]))
     assert out["status"] == "rejected"
     assert out["code"] == "NO_ELIGIBLE_APPROVER"
@@ -51,7 +50,7 @@ def test_reject_before_bothering_a_human_when_no_one_can_approve():
 def test_empty_roster_fails_closed_before_any_human_sees_the_ticket():
     from graph import check_eligible
 
-    # 名单为空是配置漏写，不是"谁都可以批"。宁可开不了工，也不要一张看起来有人把关的单。
+    # An empty list indicates a configuration error and must deny approval.
     out = check_eligible(new_ticket(approvers=[]))
     assert out["status"] == "rejected"
     assert out["code"] == "NO_APPROVER_CONFIGURED"
@@ -180,10 +179,8 @@ def test_empty_roster_never_reaches_the_human_node_on_the_full_graph():
 
 
 def test_interrupt_survives_a_new_graph_object_on_the_same_checkpointer():
-    """图停在 interrupt 时，现场是在 checkpointer 里，不是在 Python 进程里。
-
-    换一个新编译出来的图、甚至服务重启之后再拿同一个 thread_id 问，
-    未决审批还在原地等人答复——这就是审批走图而不是走内存的用处。
+    """A pending interrupt lives in the checkpointer. A newly compiled graph
+    can resume the same thread_id after a service restart.
     """
     from langgraph.types import Command
 

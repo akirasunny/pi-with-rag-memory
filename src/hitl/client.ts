@@ -1,11 +1,11 @@
 import type { HitlConfig } from "../config.js";
 /**
- * 运行时侧的审批工作流客户端。这里只定义"怎么问图"，不含任何审批规则：
- * 谁能批、能不能自己批、批完算不算数，全都写在 hitl/graph.py 那张图上。
+ * Runtime client for the approval graph. hitl/graph.py owns eligibility, self-approval checks, and
+ * decisions.
  */
 
 export interface HitlTicketRequest {
-  /** 单号直接用运行时本地审批记录的 id：两边同一个号，不必再存一张映射表。 */
+  /** Use the local approval record ID as the graph ticket ID. */
   ticketId: string;
   traceId: string;
   tenantId: string;
@@ -44,7 +44,7 @@ export class HitlGatewayError extends Error {
 }
 
 export interface HitlGateway {
-  /** false = 审批落在本地 SQLite（阶段二行为），一次 HTTP 都不发。 */
+  /** False uses local SQLite approvals without an HTTP request. */
   readonly enabled: boolean;
   openTicket(request: HitlTicketRequest): Promise<HitlVerdict>;
   decide(ticketId: string, decision: HitlDecision): Promise<HitlVerdict>;
@@ -68,7 +68,7 @@ const LOCAL_ONLY: HitlGateway = {
   },
 };
 
-/** 阶段二行为：审批只落在本地 approvals 表。单测与离线跑就用它。 */
+/** Use the local approvals table for unit tests and offline runs. */
 export function disabledHitlGateway(): HitlGateway {
   return LOCAL_ONLY;
 }
@@ -137,7 +137,7 @@ class HttpHitlGateway implements HitlGateway {
         signal: AbortSignal.timeout(this.config.timeoutMs),
       });
     } catch (error) {
-      // 连不上必须说清楚：这张图是审批的唯一权威，它不在就等于没有批准，不能当成"批过了"。
+      // Report connectivity failures explicitly. Only the graph can grant approval in HTTP mode.
       throw new HitlGatewayError(
         "HITL_UNREACHABLE",
         `审批服务 ${this.config.baseUrl} 不可达：先起 hitl/service.py（${error instanceof Error ? error.message : String(error)}）`,

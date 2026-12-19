@@ -10,7 +10,7 @@ import { parseFrontmatter } from "../../src/memory.js";
 import { renderSystemPrompt } from "../../src/pi/prompt-client.js";
 import { createWorkspaceHarness } from "./helpers/workspace.js";
 
-/** 一份跨 Run 值得记住的概念：登录主链 + 一条“不能照搬到生产”的事实。 */
+/** A reusable concept records the login flow and one production caveat. */
 const LOGIN_CONCEPT = {
   id: "concepts/login-flow",
   type: "Code Concept",
@@ -24,7 +24,7 @@ const LOGIN_CONCEPT = {
     "仓储用的是内存假库，没有真实持久化；生产接入时要替换这一层。",
 };
 
-describe("长期记忆（OKF）", () => {
+describe("Long-term memory (OKF)", () => {
   it.each([
     { name: "省略配置", memory: undefined, enabled: false },
     { name: "显式关闭", memory: { enabled: false, bundle: "../memory/okf" }, enabled: false },
@@ -51,7 +51,7 @@ describe("长期记忆（OKF）", () => {
     }
   });
 
-  it("memory_remember 把概念落成合法 OKF 文档，并同步 index.md / log.md", async () => {
+  it("writes a valid OKF concept and updates index.md and log.md", async () => {
     const harness = createWorkspaceHarness();
     const result = await harness.approveAndRun("memory_remember", LOGIN_CONCEPT);
     expect(result.ok).toBe(true);
@@ -59,7 +59,7 @@ describe("长期记忆（OKF）", () => {
     const file = join(harness.config.memory.bundle, "concepts/login-flow.md");
     expect(existsSync(file)).toBe(true);
     const parsed = parseFrontmatter(readFileSync(file, "utf8"));
-    // OKF 的硬要求：frontmatter 可解析且 type 非空。
+    // OKF requires parseable front matter with a nonempty type.
     expect(parsed.frontmatter?.type).toBe("Code Concept");
     expect(parsed.frontmatter?.generated).toMatchObject({ by: "codebase-agent/2.0.0" });
     expect(parsed.body).toContain("不能照搬到生产");
@@ -76,7 +76,7 @@ describe("长期记忆（OKF）", () => {
     expect(harness.platform.memory.validate().ok).toBe(true);
   });
 
-  it("同一概念更新后索引去重，日志保留创建与更新", () => {
+  it("indexes an updated concept once and logs both creation and update", () => {
     const { memory } = createWorkspaceHarness().platform;
     const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };
     expect(memory.remember(input).created).toBe(true);
@@ -93,7 +93,7 @@ describe("长期记忆（OKF）", () => {
     expect(memory.validate().errors).toEqual([]);
   });
 
-  it("非法概念路径不能读取或创建知识包", () => {
+  it("rejects invalid concept paths without reading or creating a bundle", () => {
     const { memory } = createWorkspaceHarness().platform;
     for (const id of ["/concept", "C:/concept", "concepts/../demo", "concepts/..", "index", "docs/LOG.md"]) {
       expect(() => memory.read(id)).toThrow();
@@ -113,7 +113,7 @@ describe("长期记忆（OKF）", () => {
     if (name === "concepts") expect(() => memory.read(LOGIN_CONCEPT.id)).toThrow(/符号链接/);
   });
 
-  it("校验汇总损坏的概念、版本和日期分组", () => {
+  it("collects errors for corrupt concepts, versions, and date groups", () => {
     const { memory } = createWorkspaceHarness().platform;
     mkdirSync(memory.bundle, { recursive: true });
     writeFileSync(join(memory.bundle, "broken.md"), "---\ntype: [\n---");
@@ -129,7 +129,7 @@ describe("长期记忆（OKF）", () => {
     }
   });
 
-  it("memory_recall 支持 query 检索与 id 读全文", async () => {
+  it("supports keyword recall and full concept reads by ID", async () => {
     const harness = createWorkspaceHarness();
     await harness.approveAndRun("memory_remember", LOGIN_CONCEPT);
 
@@ -143,7 +143,7 @@ describe("长期记忆（OKF）", () => {
     expect(String(byId.content)).toContain("Code Concept");
   });
 
-  it("目录穿越被契约层拦下，空 type 被记忆模块拒绝", async () => {
+  it("rejects traversal at the contract layer and an empty type in memory", async () => {
     const harness = createWorkspaceHarness();
 
     const escape = await harness.invoke("memory_recall", { id: "../../etc/passwd" });
@@ -159,7 +159,7 @@ describe("长期记忆（OKF）", () => {
     expect(blankType.code).toBe("MEMORY_INVALID");
   });
 
-  it("开跑前的系统提示词带上长期记忆摘要", async () => {
+  it("includes the concept digest in the initial system prompt", async () => {
     const harness = createWorkspaceHarness();
     await harness.approveAndRun("memory_remember", LOGIN_CONCEPT);
 
@@ -173,7 +173,7 @@ describe("长期记忆（OKF）", () => {
     expect(bundle.memory).toEqual({ concepts: 1, chars: digest.text.length });
   });
 
-  it("摘要只计入完整条目，超长条目不挡住后面的短条目", () => {
+  it("counts only complete digest entries and skips oversized entries", () => {
     const { memory } = createWorkspaceHarness().platform;
     const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };
     memory.remember({ ...input, id: "a", title: "很长".repeat(100) });
@@ -189,13 +189,14 @@ describe("长期记忆（OKF）", () => {
     }
   });
 
-  it("跨会话回读：Run A 写进去，Run B 不重读代码也能取回来", async () => {
+  it("recalls a concept in a later run without rereading the code", async () => {
     const sharedBundle = mkdtempSync(join(tmpdir(), "okf-memory-"));
     const runA = createWorkspaceHarness({ memoryBundle: sharedBundle });
     const written = await runA.approveAndRun("memory_remember", LOGIN_CONCEPT);
     expect(written.ok).toBe(true);
 
-    // 新开一个 platform 实例＝新的一次 Run：只有共享的 OKF bundle 把知识带过去。
+    // A fresh platform instance starts a new run. Only the shared OKF bundle carries knowledge across
+    // runs.
     const runB = createWorkspaceHarness({ memoryBundle: sharedBundle });
     expect(runB.platform.memory.digest().text).toContain("登录调用链");
 
@@ -205,7 +206,7 @@ describe("长期记忆（OKF）", () => {
   });
 });
 
-it("项目隔离覆盖查询、摘要、更新、审批执行和删除", async () => {
+it("isolates queries, digests, updates, approved writes, and deletions by project", async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-projects-"));
   const original = join(root, "original");
   const other = join(root, "other");

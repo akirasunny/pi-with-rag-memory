@@ -64,7 +64,7 @@ program
         deny_write_extra: task.denyWriteExtra,
         allow_write_extra: task.allowWriteExtra,
         approval: {
-          // 两个正交开关加一份名单，一眼能看出这类任务"过不过人、谁来裁定、谁能批"。
+          // Show which tools need approval, where decisions are made, and which roles qualify.
           gate: task.approval.gate ?? platform.config.hitl.gate,
           via: task.approval.via ?? (platform.config.hitl.mode === "http" ? "http" : "local"),
           approvers: task.approval.approvers ?? platform.config.hitl.approvers,
@@ -113,8 +113,8 @@ program
 const approvals = program.command("approvals").description("查看与处理持久化审批");
 
 /**
- * 审批这几条命令也必须能领同一类任务：口径（门口/裁定/名单）是按任务类型分的，
- * 答复那张单时如果不带 --task，问的就不是同一个审批人名单，等在那头的运行永远等不到。
+ * Approval commands need the same task as the waiting run so both use the same eligible roles and
+ * backend.
  */
 const taskOption = (command: Command) =>
   command.option("--task <id>", "按点名任务类型的审批口径（门口、裁定人、名单都来自它）");
@@ -156,7 +156,7 @@ taskOption(
       print(platform.store.decideApproval(id, options.decision, options.actor));
       return;
     }
-    // 挂在图上时，"能不能批"由图判：这里只把它的答复抄回本地那张执行授权单。
+    // The graph decides eligibility. Copy its verdict to the local execution authorization.
     const verdict = await createHitlGateway(platform.config.hitl).decide(id, {
       action: options.decision,
       actor: options.actor,
@@ -230,8 +230,7 @@ program
     }, { task: options.task });
   });
 
-// 配置写错、任务名点错这类错误要念得出来，不要把 Node 的未捕获堆栈甩给人：
-// 第一行就是错什么、下一步改哪儿。
+// Report configuration and task selection errors with an actionable first line.
 await program.parseAsync().catch((error: unknown) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
@@ -261,7 +260,7 @@ async function withPlatform(
   }
 }
 
-/** 领了任务就把这次的口径念一遍：仓库、交付物、审批三件（门口/裁定/名单）都是任务条目说了算。 */
+/** Show the selected task's workspace, deliverable, approval gate, backend, and eligible roles. */
 function describeRouting(platform: Platform): string | undefined {
   const task = platform.config.task;
   if (!task) return undefined;

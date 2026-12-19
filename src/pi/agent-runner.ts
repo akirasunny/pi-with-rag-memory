@@ -18,20 +18,20 @@ export interface RunAgentInput {
   agentName?: string;
   mode?: "plan" | "execute";
   onText?: (delta: string) => void;
-  /** 给了脚本就用离线脚本决策器，测试与 CI 因此完全不联网。 */
+  /** Supply a script for offline decisions in tests and CI. */
   script?: ScriptedStep[];
-  /** 点名一份离线脚本文件；没点名时用任务条目里配的 script。 */
+  /** Explicit offline script path. Defaults to the selected task's script. */
   scriptPath?: string;
   /**
-   * 每走一步回调一次"这一步是谁在主事"。决策器可插拔的代价是看不出来是谁在决策，
-   * 这两条回调（外加开头那条 selection）就是补上的可见性。
+   * Report the active decider after each step so the caller can observe which provider made each
+   * decision.
    */
   onDeciderStep?: (line: string) => void;
-  /** 开头那句"这一趟由谁决策"：口径、降级原因都在这行里，打印与记账共用一份文本。 */
+  /** Print and trace the same initial decider selection and fallback reason. */
   onDeciderSelected?: (line: string) => void;
-  /** 收口那句"交付物有没有账"：两条入口印同一句话，所以文本由 deliverableLine 统一生成。 */
+  /** deliverableLine formats the final delivery verdict for both entry points. */
   onDeliverable?: (line: string) => void;
-  /** 决策口径：auto（默认，有离线脚本就离线）/ mock（只准离线）/ real（只准真模型，无密钥可降级但会说破）。 */
+  /** auto prefers an available script, mock requires one, and real requests a live model with an announced fallback when credentials are missing. */
   decider?: DeciderRequest;
 }
 
@@ -81,8 +81,8 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
   });
   input.onDeciderSelected?.(selectionLine);  const guard = new LoopGuard(platform.config.runtime);
   /**
-   * 每次请求模型之前渲染一次上下文（P3）。这里攒的是每次渲染的统计：
-   * 交付时要能说出"第几轮压掉了多少步、剩多少字符"，而不是"我觉得上下文变短了"。
+   * Capture context statistics before each model request to report the number of steps compressed and
+   * characters retained per turn.
    */
   const contextRenders: ContextStats[] = [];
   const tools = platform.registry.snapshot(context, platform.policy).map<AgentTool>((tool) => ({
@@ -110,12 +110,11 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
   let stop = { stop: false, code: "CONTINUE", reason: "预算允许继续" };
   let blockedByGate = false;
   /**
-   * 模型发出的原始参数，按 toolCallId 存一份。上游校验器（pi 那一层）会在我们的门口之前
-   * 就把不合格的参数挡掉，这类调用不会走到 prepare()，审计里的 input 就成了空的——
-   * 事后翻账看不出"它当时到底发了什么"。这里补上，被拒的调用也留得下原始参数。
+   * Save original arguments by toolCallId. pi can reject a call before prepare() sees it, so capture the
+   * input here for the audit.
    */
   const rawArgsByToolCall = new Map<string, Record<string, unknown>>();
-  /** 第几步 = 第几次拿到 assistant 消息；这一位只用来打印身份。 */
+  /** Each assistant message advances the step count used for the decider label. */
   const stepIdentity = { label: deciderLabel(selection), steps: 0 };
 
   const messages = await runAgentLoop(
@@ -125,7 +124,7 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
       model,
       convertToLlm: (items) => items.filter(isLlmMessage),
       transformContext: async (messages) => {
-        // pi 写明这个钩子不许抛：渲染出岔子就把原文交回去，宁可多烧一点上下文也不能把 Loop 弄断。
+        // pi requires this hook to return normally. Keep the original context if rendering fails.
         try {
           const rendered = renderContext(messages as unknown as RenderableMessage[], platform.config.context);
           contextRenders.push(rendered.stats);
@@ -161,8 +160,8 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
           args: args as Record<string, unknown>,
         });
         if (!decision.block) return undefined;
-        // 人工拒了、图连不上、没人有资格批——这三条路都给 terminate：这一批工具结果之后 Loop 就收口，
-        // 最终回答停在"被拦死"这个事实上。让模型接着讲一个和结局相反的收尾，是 Harness 不该纵容的事。
+        // Terminate after the tool results when a human denies approval, the graph is unavailable, or
+        // nobody is eligible. A subsequent model reply could misrepresent that outcome.
         if (decision.terminate) {
           blockedByGate = true;
           stop = { stop: true, code: decision.code ?? "GATE_BLOCKED", reason: decision.message ?? "Runtime 拦下了这次调用" };
@@ -175,14 +174,14 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
         isError,
       }),
       finishTurn: async (turn) => {
-        // 门口已经被拦死过一次，这一轮就没有"继续"可言：结局由拦死的那条决定说话。
+        // Preserve the terminal gate decision for this turn.
         if (blockedByGate) return { action: "end" as const };
         const budgetStop = guard.shouldStop(platform.runtime.pendingApproval(traceId));
         if (budgetStop.stop) {
           stop = budgetStop;
           return { action: "end" as const };
         }
-        // 这一轮模型没有要任何工具 = 它给的就是最终回答，Loop 到此收口。
+        // An assistant reply without tool calls ends the loop.
         const askedForWork = turn.message.content.some((part) => part.type === "toolCall");
         stop = askedForWork
           ? { stop: false, code: "CONTINUE", reason: "预算允许继续" }
@@ -203,12 +202,12 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
   const task = platform.config.task;
   const verification = verifyDeliverable(platform.store, {
     traceId,
-    // 名单取装配之后的那份（platform.config.hitl），不是 tasks.yaml 原文：命令行覆盖掉的东西不该被写进账。
+    // Record the effective approvers from platform.config.hitl after command-line overrides.
     task: task ? { id: task.id, label: task.displayName, deliverable: task.deliverable, approvers: platform.config.hitl.approvers } : undefined,
     decider: { kind: selection.kind, label: deciderLabel(selection), script: selection.script, degraded: selection.degraded },
     finalAnswer,
   });
-  // 两条入口留同一类事件：事后翻账时，CLI 跑的那趟和 pi 跑的那趟要能放在一起比。
+  // Record the same event type at both entry points so their traces are comparable.
   platform.store.addTrace({ traceId, eventType: "deliverable.verified", payload: verification as unknown as Record<string, unknown> });
   input.onDeliverable?.(deliverableLine(verification));
   return {
@@ -224,7 +223,7 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
       degraded: selection.degraded,
       steps: stepIdentity.steps,
     },
-    /** 交付物回读：模型说没说是一回事，审计里有没有那次成功的写入是另一回事。 */
+    /** Verify delivery against audited successful writes independently of the final reply. */
     deliverable: verification,
     prompt_source: promptBundle.source,
     prompt_version: promptBundle.version,
@@ -242,7 +241,7 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
   };
 }
 
-/** 观察并记账：pi 的每个事件都落一条 Trace，模型自述不进这里。 */
+/** Record each pi event as a trace entry. */
 async function observeEvent(
   platform: Platform,
   context: ReturnType<typeof executionContext>,
@@ -256,7 +255,7 @@ async function observeEvent(
     input.onText?.(event.assistantMessageEvent.delta);
   }
   if (event.type === "message_end" && event.message.role === "assistant") {
-    // 每一步都报一次"这一步是谁在主事"：mock 与 real 换着用之后，这是唯一能当场看出来的地方。
+    // Report the active decider for each step, including offline runs.
     stepIdentity.steps += 1;
     platform.store.addTrace({
       traceId: context.traceId,

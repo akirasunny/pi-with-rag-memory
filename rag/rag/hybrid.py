@@ -1,7 +1,7 @@
-"""混合检索：BGE 向量 + BM25 关键词，RRF 融合（参考 4-4）。
+"""Fuse BGE vector and BM25 keyword rankings with reciprocal rank fusion.
 
-BM25 索引在入库时和向量库一起落盘（保存节点及已拟合的索引），
-查询时不需要重建语料，加载即用。
+Ingestion persists the fitted BM25 index and its nodes alongside the vector
+store so queries can load them directly.
 """
 
 from __future__ import annotations
@@ -19,10 +19,10 @@ from rank_bm25 import BM25Okapi
 jieba.setLogLevel(60)
 
 
-# ---------------------------------------------------------------- 分词
+# Tokenization
 
 def tokenize(text: str) -> List[str]:
-    """中文用 jieba 切，英文和代码符号按原样保留。"""
+    """Segment Chinese with jieba and index English words and code identifiers."""
     tokens = []
     for part in re.split(r"([a-z0-9]+(?:_[a-z0-9]+)*)", text.lower()):
         if part.isascii() and part and part[0].isalnum():
@@ -37,7 +37,7 @@ def tokenize(text: str) -> List[str]:
 # ---------------------------------------------------------------- BM25
 
 class BM25Retriever:
-    """关键词检索：不依赖向量，符号名和命令能精确命中。"""
+    """Retrieve keywords such as identifiers and commands by lexical match."""
 
     def __init__(self, nodes: Sequence[TextNode]):
         self.tokenizer_version = 2
@@ -45,7 +45,7 @@ class BM25Retriever:
         self.bm25 = BM25Okapi([tokenize(n.text) for n in self.nodes])
 
     def retrieve(self, query: str, top_k: int = 5, doc_type: str | None = None) -> List[NodeWithScore]:
-        # 旧索引使用原来的分词方式查询；重建时才切换版本。
+        # Use the original query tokenizer until a rebuild upgrades the index.
         terms = tokenize(query) if getattr(self, "tokenizer_version", 1) == 2 else [
             t for t in jieba.lcut(query.lower()) if t.strip()
         ]
@@ -56,7 +56,7 @@ class BM25Retriever:
 
 
 def save_bm25(nodes: Sequence[TextNode], path: Path) -> None:
-    """持久化已拟合的词频、文档长度、IDF 以及对应节点。"""
+    """Persist fitted term frequencies, document lengths, IDF values, and nodes."""
     path.write_bytes(pickle.dumps(BM25Retriever(nodes)))
 
 
@@ -64,15 +64,14 @@ def load_bm25(path: Path) -> BM25Retriever:
     return pickle.loads(path.read_bytes())
 
 
-# ---------------------------------------------------------------- RRF 融合
+# Reciprocal rank fusion
 
 def rrf_fuse(result_lists: Iterable[Sequence[NodeWithScore]], top_k: int = 5,
              k: int = 60, weights: Sequence[float] | None = None) -> List[NodeWithScore]:
-    """倒数排名融合：只看名次，不看两边的分数。
+    """Combine ranks using sum(weight / (k + rank)), with ranks starting at one.
 
-    RRF 的分数 = Σ weight / (k + rank)，rank 从 1 开始。
-    向量分和 BM25 分不在一个量纲上，直接相加没有意义。
-    weights 让召回更准的一路占更大比重；不传就是等权。
+    Vector and BM25 scores have different scales. Optional weights control each
+    ranking's contribution and default to equal weights.
     """
     lists = list(result_lists)
     if weights is None:
@@ -88,12 +87,12 @@ def rrf_fuse(result_lists: Iterable[Sequence[NodeWithScore]], top_k: int = 5,
     return [NodeWithScore(node=keep[key], score=score) for key, score in order]
 
 
-# ---------------------------------------------------------------- 混合入口
+# Hybrid retrieval
 
 def hybrid_retrieve(index, bm25: BM25Retriever, query: str, top_k: int = 5,
                     candidate_k: int = 20, weights: Sequence[float] | None = None,
                     filters: MetadataFilters | None = None, doc_type: str | None = None) -> List[NodeWithScore]:
-    """BGE + BM25 各召回 candidate_k 条，RRF 融合后取 top_k。"""
+    """Retrieve candidate_k hits from BGE and BM25, fuse with RRF, and return top_k."""
     vector_hits = index.as_retriever(
         similarity_top_k=candidate_k, filters=filters).retrieve(query)
     bm25_hits = bm25.retrieve(query, candidate_k, doc_type)

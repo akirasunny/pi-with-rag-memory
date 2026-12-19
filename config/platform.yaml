@@ -4,24 +4,23 @@ gateway:
   prompt_name: codebase.agent
   prompt_version: v1
 
-# local 直接读 config/prompts.yaml，离线跑与 CI 用它；
-# gateway 走阶段一的 Prompt Registry，渲染逻辑两边一致。
+# Local mode reads config/prompts.yaml directly for offline runs and CI. Gateway mode uses the Phase 1
+# Prompt Registry with the same rendering rules.
 prompt:
   source: local
   file: prompts.yaml
 
-# 决策器默认口径是 real（见 src/cli.ts 的 --decider）：直连 DeepSeek 的 OpenAI 兼容端点。
-# id 就是厂商的模型名；provider_id 写成 deepseek 后，pi-ai 会按 DeepSeek 那套 compat 组装请求
-# ——不指定思考档位就下发 thinking: {type: "disabled"}（见 src/pi/provider.ts），即"关闭思考"。
-# 没设 DEEPSEEK_API_KEY 时 real 会按任务条目的离线脚本降级并在开头说破；
-# 既没密钥又没脚本可退时直接 MODEL_UNAVAILABLE，绝不换成 pi 自己的模型。
+# The default --decider real connects to DeepSeek's OpenAI-compatible endpoint. id is the vendor's model
+# name. With provider_id set to deepseek and no reasoning level selected, pi-ai sends thinking: {type:
+# "disabled"} (see src/pi/provider.ts). Without DEEPSEEK_API_KEY, real announces a fallback to the task's
+# offline script or returns MODEL_UNAVAILABLE if none exists.
 model:
   provider_id: deepseek
   id: deepseek-v4-flash
   name: DeepSeek V4.1 Flash
   context_window: 1000000
   max_tokens: 4096
-  # 使用峰值价格作为预算上限，单位：美元 / 1M Token。
+  # Peak prices in USD per million tokens set the budget ceiling.
   input_per_million: 0.3
   output_per_million: 1.2
   cache_read_per_million: 0.006
@@ -34,24 +33,22 @@ runtime:
   max_total_tokens: 30000
   max_cost_usd: 0.25
   max_duration_ms: 120000
-  # 上下文预算（P3）。渲染进模型的对话与写进审计的文本是两笔账，分开配：
-  # keep_recent_turns 是"最近几步逐字保留"，更早的步骤在上下文里只剩一行摘要；
-  # audit_max_* 管的是数据库里那一份，按行截断，绝不从行中间切。
-  # 30 行的取法：样本仓库里最长的实现文件是 37 行，超过它就该只留头部加全文哈希，
-  # 数据库存"发生过什么"，全文留在仓库里。
+  # keep_recent_turns retains recent steps verbatim in the model context and summarizes older steps.
+  # audit_max_* limits stored output to whole lines. The longest sample implementation has 37 lines. The
+  # 30-line audit preview keeps its beginning and a hash of the full text.
   context:
     keep_recent_turns: 2
     audit_max_lines: 30
     audit_max_chars: 4000
 
-# 审批工作流住在哪儿。这一段是"全局默认值"，每一类任务都能在 tasks.yaml 里各盖一层。
-# mode（裁定开关）：disabled=阶段二行为，审批落在本地 approvals 表，CLI 自己就能决定，一次 HTTP 都不发；
-#       http=单号交给 hitl/service.py 那张 LangGraph 图，谁能批、能不能自批全由图判。
-#       命令行加 HITL_MODE=http 就能在两条路之间切，这一层大过 tasks.yaml 里的 via。
-# gate（要不要过人）：auto=由工具自带的确认要求说了算；none=一个都不拦（审计留 APPROVAL_GATE_OFF）；
-#       写成工具名单则在 auto 之上追加：点名的即使自带不需确认也要过人。
-# approvers（谁批算数）：角色名单。发起人和审批人都要落在这份名单里才算资格，
-#       空名单是失败关闭——图在第一道门就把单子弹回（NO_APPROVER_CONFIGURED），绝不悄悄放开。
+# Tasks can override these approval defaults in tasks.yaml.
+# mode selects the decision backend. disabled uses the local SQLite approvals table and CLI. http
+# delegates eligibility and self-approval checks to hitl/service.py. HITL_MODE overrides the task's via
+# setting.
+# gate selects which calls require review. auto honors each tool's confirmation flag. none records
+# APPROVAL_GATE_OFF and skips review. A list adds named tools to those requiring review.
+# approvers lists eligible roles for both requester and reviewer. An empty list causes the graph to return
+# NO_APPROVER_CONFIGURED.
 hitl:
   mode: disabled
   gate: auto
@@ -62,25 +59,27 @@ hitl:
   timeout_ms: 5000
   wait_timeout_ms: 120000
 
-# 长期记忆：OKF（Open Knowledge Format v0.2）知识包。
-# Agent 跨 Run 记住的「概念」落在这份 bundle 里；下一趟开工前按 index 回读，写进系统提示词。
-# bundle 相对 config/ 解析，默认放在仓库工作区之外，所以它不属于 sandbox.root 管的那个仓库。
+# Project concepts persist across runs in an Open Knowledge Format v0.2 bundle. The agent reads its index
+# into the system prompt at startup. The bundle path is relative to config/ and defaults to a location
+# outside sandbox.root.
 memory:
   enabled: true
   bundle: ../memory/okf
-  # 注入系统提示词的上限：只放标题 + 概念 ID + 一句描述，全文让模型用 memory_recall id=... 按需取。
+  # Bound the injected digest to titles, concept IDs, and descriptions. Retrieve full entries with
+  # memory_recall id=...
   recall_limit: 20
   recall_chars: 4000
-  # memory_remember 是 durable 写入，默认仍要过一次人工确认（走任务条目的 approval 口径）。
+  # memory_remember writes durable data and defaults to human confirmation under the task's approval
+  # policy.
   require_confirmation: true
 
-# 外部 RAG 服务（参考 4-4 的 BGE + BM25 混合检索）。rag_query 工具用 python 在 dir 下调 query.py --json，
-# 返回「答案 + 引用来源追溯」。dir 相对 config/ 解析；RAG 目录在沙箱工作区之外，靠绝对脚本路径调用。
-# enabled=false（或不写这一段）时不注册 rag_query，行为回退到改造前。
+# rag_query runs query.py --json with Python in the external BGE + BM25 backend and returns an answer with
+# source citations. dir is relative to config/. The tool uses an absolute script path because the backend
+# is outside the sandbox. Disabling RAG disables backend queries.
 rag:
   enabled: true
   dir: ../rag
-  # 需指向装齐 llama-index / fastembed / rank_bm25 / openai 依赖的解释器。
+  # Use the Python interpreter with llama-index, fastembed, rank_bm25, and openai installed.
   python: ../rag/.venv/bin/python
   timeout_ms: 90000
   top_k: 5
@@ -125,7 +124,7 @@ policy:
       - rag_query
 
 sandbox:
-  # 一次只开一个仓库。--dir 会覆盖这里，评估器换样本时不必改配置。
+  # Open one repository at a time. The evaluator can switch samples with --dir.
   root: ../../samples/1_login_demo
   deny_read:
     - "**/.env"
@@ -138,22 +137,23 @@ sandbox:
     - "tsconfig.json"
     - "**/node_modules/**"
     - ".git/**"
-  # 允许例外：命中 deny_write 但落在这份名单里的路径放行；默认空，行为与之前一致。
-  # 任务二就是用它把“新增测试”放进 tests/generated/，而已有测试仍在禁写名单里。
+  # allow_write permits exceptions to deny_write and defaults to empty. The bug-fix task allows new tests
+  # under tests/generated/ while protecting existing tests.
   allow_write: []
   max_read_chars: 12000
   max_output_chars: 12000
   max_capture_bytes: 4194304
   command_timeout_ms: 20000
   kill_grace_ms: 2000
-  # 子进程环境里凡是名字以此结尾的一律剔除：模型可以 run_command，但拿不到网关密钥。
+  # Remove environment variables with these suffixes from child processes so run_command cannot inherit
+  # gateway credentials.
   secret_env_pattern: "(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)$"
 
-# 任务知识：打开哪个仓库、按什么顺序干、测试命令、预算、交付物、审批口径（门口/裁定/名单）。
-# 从 P1 起这一类知识不在本文件里，本文件只留一个指路键。
+# Task-specific workspaces, procedures, commands, budgets, deliverables, and approvals live in the file
+# referenced here.
 tasks:
   file: tasks.yaml
 
-# 没有任务可领时（阶段二行为）run_test 用的命令。领了任务就由任务条目的 test_command 覆盖。
+# Default run_test command for runs without a task. A selected task supplies its own test_command.
 tools:
   test_command: []

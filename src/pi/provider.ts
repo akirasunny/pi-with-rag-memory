@@ -13,9 +13,9 @@ export function createGatewayProvider(config: PlatformConfig) {
     api: "openai-completions",
     provider: config.model.providerId,
     baseUrl: config.gateway.baseUrl,
-    // DeepSeek 是"默认开思考"的模型。这里声明它确实支持推理，并把 compat 钉成 deepseek：
-    // 没指定思考档位时 pi-ai 会下发 thinking: {type: "disabled"}，也就是"关闭思考"；
-    // 想打开得显式抬思考档位（pi 的 thinkingLevel / reasoning）。
+    // Declare DeepSeek reasoning support and use its compatibility mode. Without a selected reasoning
+    // level, pi-ai sends thinking: {type: "disabled"}. A caller can enable it through thinkingLevel or
+    // reasoning.
     reasoning: true,
     compat: {
       supportsStore: false,

@@ -7,25 +7,23 @@ import { buildPlatform } from "./platform.js";
 import { loadTasks, type TaskConfig } from "./tasks.js";
 
 /**
- * 评估执行器：依次跑每类任务，把"执行状态"与"验收结论"分开记账，最后落成两份报告。
+ * Run each task and report execution status separately from acceptance in both report formats.
  *
- * 三条纪律：
- *   1. 每次评估用独立工作副本与独立账本——上一趟修好的代码不能替下一趟背书。
- *   2. 待审批就是待审批：自动生成报告不等于自动批准，没写入的交付物不算通过。
- *   3. 报告只写证据：产物路径、审批次数、用量都取自审计与 Trace，不采信模型自述。
+ * Use a fresh working copy and database for every evaluation. Pending approval leaves delivery
+ * unverified. Derive output paths, approval counts, and usage from audit and trace records.
  */
 
-/** 工作副本里不参与复制的目录：这些是依赖与历史产物，复制它们只会拖慢评估。 */
+/** Skip dependencies and historical artifacts when copying the workspace. */
 const SKIP_COPY = /(^|[\\/])(node_modules|\.git|dist|artifacts)([\\/]|$)/;
 
 export interface EvalCase {
-  /** 任务类型 id，与 config/tasks.yaml 的键一致。 */
+  /** Task type ID matching a config/tasks.yaml key. */
   task: string;
-  /** 交给 Agent 的一句话目标；不传就用任务条目自己的展示名。 */
+  /** Goal passed to the agent. Defaults to the task display name. */
   prompt?: string;
 }
 
-/** 归一化之后的评估用例：prompt 一定存在，runCase 才能直接用。 */
+/** Normalized case with a prompt ready for runCase. */
 interface ResolvedEvalCase {
   task: string;
   prompt: string;
@@ -36,11 +34,11 @@ export interface EvalOutcome {
   display_name: string;
   run_id: string;
   decider: string;
-  /** completed / awaiting_approval / stopped：执行状态，与验收结论分开看。 */
+  /** Execution state (completed, awaiting_approval, or stopped), independent of acceptance. */
   status: string;
   stop_code: string;
   stop_reason: string;
-  /** 交付物是否在审计里有账：这是验收结论，不是执行状态。 */
+  /** Delivery verdict derived from the audit. */
   accepted: boolean;
   deliverable_path: string | null;
   delivered: boolean;
@@ -50,7 +48,7 @@ export interface EvalOutcome {
   tokens: number;
   cost_usd: number;
   elapsed_ms: number;
-  /** 本次运行的账本与工作副本位置，供复核。 */
+  /** Database and working copy for reviewing this run. */
   evidence: { workspace: string; database: string; trace_id: string };
   uncovered: string[];
 }
@@ -64,13 +62,13 @@ export interface EvalReport {
 
 export interface EvalOptions {
   configPath?: string;
-  /** 默认 mock（只准离线）：评估要可反复重跑，口径必须固定。 */
+  /** Default to the offline mock decider for reproducible evaluations. */
   decider?: DeciderRequest;
-  /** 报告输出路径，默认 artifacts/eval_report.md；同目录另存一份 JSON。 */
+  /** Markdown report path. Defaults to artifacts/eval_report.md with a JSON report alongside it. */
   outFile?: string;
-  /** 工作副本根目录，默认 v2 上一级的 .eval-runs。 */
+  /** Working copy root. Defaults to .eval-runs in the parent directory. */
   workRoot?: string;
-  /** 想只跑一部分任务时传进来；默认跑 tasks.yaml 里的全部条目。 */
+  /** Optional subset of tasks. Defaults to every entry in tasks.yaml. */
   cases?: EvalCase[];
 }
 
@@ -92,8 +90,8 @@ export async function runEval(options: EvalOptions = {}): Promise<EvalReport> {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   mkdirSync(workRoot, { recursive: true });
 
-  // 评估全程不依赖审批图：用工程既有的 HITL_MODE 开关退到本地表裁定（但绝不代人批准）。
-  // 必须在任何 buildPlatform 之前设置：HITL 客户端是按装配时的口径创建的。
+  // Set HITL_MODE before buildPlatform creates the client. Evaluation uses local approvals and leaves
+  // requests pending for a human decision.
   const previousHitlMode = process.env.HITL_MODE;
   process.env.HITL_MODE = "disabled";
   const outcomes: EvalOutcome[] = [];
@@ -110,7 +108,7 @@ export async function runEval(options: EvalOptions = {}): Promise<EvalReport> {
     generated_at: new Date().toISOString(),
     decider,
     outcomes,
-    // 汇总层面只保留跨任务都成立的结论；逐任务的待复核项写在各自条目里。
+    // Summarize shared findings here and keep task-specific review items with their cases.
     uncovered: ["任务二的新增测试能力需单独验收：本报告只覆盖既有失败用例驱动的修复闭环"],
   };
   writeReports(report, options.outFile ?? resolve("artifacts/eval_report.md"));
@@ -135,7 +133,7 @@ async function runCase(input: {
   const database = join(runRoot, "eval.db");
   cpSync(task.workspace, repo, { recursive: true, filter: (source) => !SKIP_COPY.test(source) });
 
-  // 独立配置副本：只改工作区与账本两处，其余口径与生产一致。
+  // Give the evaluation its own workspace and database while preserving production settings.
   const configDir = dirname(input.configPath);
   const tmpConfigDir = join(runRoot, "config");
   mkdirSync(tmpConfigDir, { recursive: true });
@@ -151,7 +149,7 @@ async function runCase(input: {
   cpSync(resolve(configDir, "scripts"), join(tmpConfigDir, "scripts"), { recursive: true });
 
   const platform = await buildPlatform({ configPath: tmpConfig, workspace: repo, task: task.id });
-  // 审批口径由 runEval 统一退到本地表（HITL_MODE=disabled）：待审批的任务照实记为“待审批”。
+  // runEval sets HITL_MODE=disabled. Report pending local approvals as pending.
   const result = await runManagedAgent(platform, {
     prompt: input.entry.prompt,
     userId: "eval-runner",

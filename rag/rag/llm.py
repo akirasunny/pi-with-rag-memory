@@ -1,9 +1,8 @@
-"""生成侧 LLM：MiniMax chat 接口（OpenAI 形状），沿用 4-4 的接法。
+"""MiniMax adapter for the OpenAI-compatible chat endpoint used in lesson 4-4.
 
-直接继承 OpenAI 会踩两个坑（见 4-4/rag/minimax.py）：
-  1. metadata 会去查模型注册表，MiniMax 的名字查不到，抛 ValueError；
-  2. is_chat_model 查表返回 False，chat() 会退回旧的 /completions 端点。
-所以这里固定 context_window，并把 is_chat_model 写死 True。
+The OpenAI model registry does not recognize MiniMax names. Supply the context
+window explicitly and mark the model as chat-capable so chat() uses the proper
+endpoint instead of falling back to /completions.
 """
 
 from __future__ import annotations
@@ -35,7 +34,7 @@ class MiniMaxLLM(OpenAI):
 
     @property
     def _tokenizer(self):
-        """tiktoken 认不出 MiniMax 的模型名，直接放弃本地分词。"""
+        """Skip local tokenization because tiktoken does not recognize MiniMax model names."""
         return None
 
 
@@ -51,7 +50,7 @@ def build_llm(temperature: float = 0.0, max_tokens: int = 800) -> OpenAI:
 
 
 def ask(llm, prompt: str) -> str:
-    """发一次单轮请求，返回文本回答。"""
+    """Send one chat request and return the text response."""
     resp = llm.chat([ChatMessage(role="user", content=prompt)])
     content = resp.message.content or ""
     return re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()

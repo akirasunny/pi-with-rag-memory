@@ -8,7 +8,7 @@ import { clipHead } from "./clip.js";
 
 const SHELL = "/bin/sh";
 
-/** 平台上限换算成秒，供 schema 的 maximum 用：边界要写在模型看得见的地方，而不是在 handler 里悄悄夹掉。 */
+/** Expose the platform limit in seconds through the schema maximum so the model sees it before calling. */
 function commandTimeoutSeconds(config: PlatformConfig): number {
   return Math.max(1, Math.floor(config.sandbox.commandTimeoutMs / 1_000));
 }
@@ -83,8 +83,8 @@ export function createRunTestTool(sandbox: Sandbox, config: PlatformConfig): Man
         throw new ToolRuntimeError("TEST_COMMAND_MISSING", `无法执行: ${which}未声明 test_command`);
       }
       const target = optionalText(args, "test_file");
-      // 传给测试命令的是规范化后的相对路径：回显到 stdout 的那条命令里不带本机绝对路径，
-      // 同一份转录因此可以在任何机器上逐字复现。
+      // Pass a normalized relative path to the test command so its echoed invocation is reproducible
+      // across machines.
       const argv = [...config.tools.testCommand, ...(target ? [sandbox.relativeOf(sandbox.check(target))] : [])];
       return await run(sandbox, argv, args.timeout, signal);
     },

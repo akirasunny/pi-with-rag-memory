@@ -1,4 +1,4 @@
-"""一次打开同一代索引，比较三路排名，验证登录会话时长的引用。"""
+"""Compare three retrieval rankings on one generation and check citations for the login session lifetime."""
 import argparse
 import json
 import re
@@ -23,7 +23,8 @@ def evidence(hits):
 
 
 def check_answer(answer, hits):
-    # 本验收只允许一个时长结论，逐条对照实现常量或当前登录策略。
+    # Require one duration and verify each citation against the implementation constant or current login
+    # policy.
     match = re.fullmatch(r"The login session is valid for (\d+) minutes\.\s*((?:\[\d+\]\s*)+)\.?", answer)
     if not match:
         raise ValueError("Expected one login duration and numbered evidence")

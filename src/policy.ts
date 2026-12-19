@@ -7,14 +7,14 @@ import type {
 } from "./domain.js";
 import type { Sandbox } from "./sandbox.js";
 
-/** 十件仓库工具里承载路径的入参名。策略层只认这三个键，其余参数不含路径。 */
+/** Path argument names checked by policy for the ten repository tools. */
 const PATH_ARGUMENTS = ["path", "file_path", "test_file"];
 
 export class PolicyEngine {
   constructor(
     private readonly config: PolicyConfig,
     private readonly sandbox?: Sandbox,
-    /** 门口开关（gate）：按任务类型分置，所以它是构造参数而不是工具元数据。 */
+    /** The approval gate is a constructor argument because it varies by task. */
     private readonly gate: ApprovalGate = { mode: "auto", tools: [] },
   ) {}
 
@@ -60,10 +60,10 @@ export class PolicyEngine {
       }
     }
 
-    // 门口开关（gate）在这一层生效，而不是改工具元数据：同一件 write_file，
-    // 在一类任务里要过人，在另一类任务里可以不过人——差别全在 tasks.yaml 的那一个条目里。
+    // Apply the task's gate here so the same write_file tool can require different approvals across
+    // tasks.
     if (this.gate.mode === "none" && tool.metadata.requiresConfirmation) {
-      // 放行，但"这次没人看过"必须以一条独立的审计记录下来，不能混在 OK 里。
+      // Record skipped review in its own audit event.
       return { action: "allow", code: "APPROVAL_GATE_OFF", reason: "本类任务的 approval.gate=none：这件工具的动作不经人工确认，直接执行" };
     }
     const listedByTask = this.gate.tools.includes(tool.modelName);

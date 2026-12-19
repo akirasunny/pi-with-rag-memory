@@ -1,6 +1,5 @@
-# 离线决策脚本：任务一"把登录逻辑写成文档"。
-# 每一步 = 一次模型回复（可选文本 + 若干工具调用）。测试与录讲稿都用它，
-# 因此同一份工程可以逐字重跑；接上真模型时只要把 --script 去掉。
+# Offline login documentation task. Each step represents one model reply with optional text and tool
+# calls. Tests and demos can replay the sequence. Omit --script for a live model run.
 steps:
   - text: "先在 src 里定位登录相关代码。"
     tool_calls:

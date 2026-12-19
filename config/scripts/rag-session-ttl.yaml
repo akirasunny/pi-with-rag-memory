@@ -1,6 +1,5 @@
-# 离线决策脚本 · 业务样例：回答"登录会话有效期"这类运维问答。
-# 这一类的正确干法是——先查带引用的知识库（rag_query），再据检索结果作答，
-# 而不是凭模型记忆编一个数字。用 --decider mock --script 指到本文件即可离线逐字重跑。
+# Offline login-session lifetime example. Query rag_query for evidence before giving a duration. Replay
+# with --decider mock --script and this file.
 steps:
   - text: "这是有权威出处的事实问题，先查 RAG 知识库，拿带引用的检索结果。"
     tool_calls:

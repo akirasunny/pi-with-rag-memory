@@ -91,7 +91,7 @@ export function createApplyPatchTool(sandbox: Sandbox): ManagedTool {
         if (occurrences > 1) {
           throw new ToolRuntimeError("PATCH_AMBIGUOUS", `第 ${index + 1} 段的 oldText 命中 ${occurrences} 次，需要更多上下文，整批未写入`);
         }
-        // 用下标拼接而不是 String.replace：newText 里的 $& / $1 会被 replace 当成引用展开。
+        // Splice by index so replacement text containing $& or $1 stays literal.
         const at = next.indexOf(edit.oldText);
         next = `${next.slice(0, at)}${edit.newText}${next.slice(at + edit.oldText.length)}`;
       });

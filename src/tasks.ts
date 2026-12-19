@@ -6,11 +6,9 @@ import { hitlModeFromEnv, parseApprovers, parseGate } from "./config.js";
 import type { LoopBudgetConfig } from "./loop-guard.js";
 
 /**
- * 一类任务的审批口径（P5）。三个字段都可以不写，不写就沿用 platform.yaml 的默认值：
- *   gate      这道门开不开：auto（工具自带要求说了算）/ none（一个人都不拦）/ 工具名单（点名的额外过人）
- *   via       批的人由谁裁定：local（本地 approvals 表）/ http（LangGraph 那张图）
- *   approvers 审批名单：哪些角色算数
- * 门口开关与裁定开关是正交的：关掉门口不代表放开审批，换成图也不代表门口就开着。
+ * Task approval overrides inherit omitted fields from platform.yaml. gate controls which tools need
+ * confirmation (auto, none, or additional names). via selects local SQLite or the HTTP graph. approvers
+ * lists eligible roles. Gate and backend are independent.
  */
 export interface TaskApproval {
   gate?: ApprovalGate;
@@ -19,25 +17,25 @@ export interface TaskApproval {
 }
 
 /**
- * 一类任务的全部知识。字段与 config/tasks.yaml 一一对应，
- * 这里是唯一的读取口：src 下别的地方都不许出现任务名，也不许自己解析那份 YAML。
+ * Task definitions mirror config/tasks.yaml. This module loads them so other TypeScript modules need no
+ * task-specific names or YAML parsing.
  */
 export interface TaskConfig {
   id: string;
   displayName: string;
-  /** 一句话目标里出现任一关键词就路由到这一类。 */
+  /** Route a goal here if it contains any listed keyword. */
   match: string[];
-  /** 本类任务打开的仓库，已按 config 目录解析成绝对路径。 */
+  /** Task workspace resolved against the configuration directory. */
   workspace?: string;
-  /** 离线决策脚本路径；接真实模型时留空。 */
+  /** Offline decision script path. May be omitted for live runs. */
   script?: string;
   brief: string;
   deliverable?: string;
-  /** 缺省即"这类任务不跑测试"，run_test 会明确拒绝而不是回落到全局命令。 */
+  /** Omitting test_command disables run_test for this task. */
   testCommand?: string[];
   budget: Partial<LoopBudgetConfig>;
   denyWriteExtra: string[];
-  /** 受控例外：命中禁写但落在这份名单里的路径放行，用来给“新增测试”这类写入开一个固定目录。 */
+  /** Exceptions to deny_write, such as a designated directory for newly generated tests. */
   allowWriteExtra: string[];
   approval: TaskApproval;
 }
@@ -85,7 +83,7 @@ function toTask(tasksFile: string, id: string, raw: RawTask): TaskConfig {
   };
 }
 
-/** 任务条目里的 approval 段：没写的那几项保持 undefined，好让 platform.yaml 的默认值顶上。 */
+/** Leave omitted approval fields undefined to inherit platform defaults. */
 function toApproval(id: string, tasksFile: string, raw?: RawTask["approval"]): TaskApproval {
   if (!raw) return {};
   if (raw.via !== undefined && raw.via !== "local" && raw.via !== "http") {
@@ -125,7 +123,7 @@ export function taskById(tasks: TaskConfig[], id: string): TaskConfig {
   return task;
 }
 
-/** 自上而下第一个命中的赢：这与决策规则序列同一条语义，顺序就是路由结果。 */
+/** The first matching task wins in declaration order. */
 export function matchTask(tasks: TaskConfig[], goal: string): TaskConfig {
   const task = tasks.find((item) => item.match.some((keyword) => goal.includes(keyword)));
   if (!task) {
@@ -138,9 +136,8 @@ export function matchTask(tasks: TaskConfig[], goal: string): TaskConfig {
 }
 
 /**
- * 选哪类任务：命令行点名 > 从目标里的关键词路由 > 不选。
- * 不选时返回 undefined，工程退回阶段二行为（platform.yaml 自己说打开哪个仓库、用什么测试命令），
- * 老的单测与命令因此不受影响。
+ * An explicit task ID takes precedence over keyword routing. Without either, return undefined to use the
+ * default workspace and test command.
  */
 export function resolveTask(
   config: PlatformConfig,
@@ -153,10 +150,8 @@ export function resolveTask(
 }
 
 /**
- * 任务知识覆盖平台默认值：工作区、预算、测试命令、审批口径，外加把任务独有的红线追加进禁写名单、
- * 把受控例外追加进允许名单（deny_write 先封，allow_write 再开，后者只针对点名目录）。
- * 命令行显式给的 --dir 在最后再覆盖一次，所以优先级是
- * platform.yaml < tasks.yaml < 命令行。
+ * Apply task workspace, budget, test command, and approvals over platform defaults. Extend denied paths
+ * and allowed exceptions. An explicit CLI --dir overrides the resulting workspace.
  */
 export function applyTask(config: PlatformConfig, task: TaskConfig, workspaceOverride?: string): PlatformConfig {
   return {
@@ -174,8 +169,8 @@ export function applyTask(config: PlatformConfig, task: TaskConfig, workspaceOve
       ...config.hitl,
       gate: task.approval.gate ?? config.hitl.gate,
       approvers: task.approval.approvers ?? config.hitl.approvers,
-      // 命令行/环境变量那一层始终最大：同一条命令加个 HITL_MODE=local 前缀就能脱离图跑，
-      // 这是课堂与 CI 的逃生口，不能被任务条目反过来锁住。
+      // The environment override takes precedence over the task's approval backend so demos and CI can
+      // use local approvals.
       mode: hitlModeFromEnv() ?? (task.approval.via === undefined ? config.hitl.mode : task.approval.via === "http" ? "http" : "disabled"),
     },
   };

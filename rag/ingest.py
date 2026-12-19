@@ -1,14 +1,12 @@
-"""入库脚本（服务第一部分）：文档 → 向量数据库 + BM25 索引。
+"""Build a vector index and a BM25 index over the same corpus.
 
-流程（参考 4-4）：
-  语料加载（md/py/html/csv/pdf）→ Markdown 按标题切、代码整文件一个节点
-  → BGE 本地 embedding 写入 SimpleVectorStore 落盘
-  → 用同一批节点拟合 BM25，验证两套索引后发布新一代。
+Load Markdown, Python, HTML, CSV, and PDF. Split Markdown by heading and keep
+each code file in one node. Embed locally with BGE, fit BM25 on the same nodes,
+and verify both indexes before publishing the generation.
 
-用法：
-  python ingest.py                          # 默认吃本目录的 corpus/，写 storage/
+Examples (replace placeholder paths with local directories):
+  python ingest.py                          # Read corpus/ and write storage/
   python ingest.py --corpus path/to/docs --store path/to/store --overwrite
-  （path/to/docs、path/to/store 是占位符，要换成真实存在的目录）
 """
 
 from __future__ import annotations

@@ -62,7 +62,8 @@ describe("costUsdOf", () => {
   });
 
   it("prices the tokens itself when the model reports nothing", () => {
-    // faux 决策器只算 token、不算钱：离线跑必须靠折算，MAX_COST 才有机会触发。
+    // The faux decider reports tokens with zero cost. Apply configured rates to exercise MAX_COST
+    // offline.
     expect(
       costUsdOf(
         { input: 1000, output: 500, cacheRead: 200, cacheWrite: 100, cost: { total: 0 } },

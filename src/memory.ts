@@ -5,20 +5,20 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { MemoryConfig } from "./config.js";
 import { ToolRuntimeError } from "./domain.js";
 
-/** OKF 的两个保留文件名：任何一层出现它们都不是概念文档。 */
+/** These OKF filenames are reserved at every directory level. */
 const RESERVED = new Set(["index.md", "log.md"]);
-/** 只看目录名字，跳过依赖与构建产物——它们不是人写下的知识。 */
+/** Skip dependency and build directories when discovering concepts. */
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "build", ".next", "coverage"]);
 
 export interface MemoryConceptMeta {
-  /** 概念 ID = bundle 内相对路径去掉 .md，例如 concepts/login-flow。 */
+  /** Bundle-relative path without the .md suffix, such as concepts/login-flow. */
   id: string;
   type: string;
   title: string;
   description: string;
   tags: string[];
   generatedAt?: string;
-  /** 概念文件在磁盘上的绝对路径。 */
+  /** Absolute path to the concept file. */
   path: string;
 }
 
@@ -28,7 +28,7 @@ export interface MemoryConcept extends MemoryConceptMeta {
 }
 
 export interface RememberInput {
-  /** 概念 ID，例如 concepts/login-flow；不给我就从 title 生成一个。 */
+  /** Concept ID, such as concepts/login-flow. Defaults to an ID derived from the title. */
   id?: string;
   type: string;
   title: string;
@@ -38,9 +38,9 @@ export interface RememberInput {
   status?: string;
   body: string;
   sources?: unknown[];
-  /** OKF actor 约定，例如 codebase-agent/2.0.0。 */
+  /** OKF actor identifier, for example codebase-agent/2.0.0. */
   generatedBy: string;
-  /** 不给我就用当前时间。 */
+  /** Defaults to the current time. */
   at?: string;
 }
 
@@ -58,10 +58,11 @@ export interface MemoryValidation {
 }
 
 /**
- * OKF v0.2 长期记忆。bundle 是一份独立于仓库工作区的目录：
- * 概念是带 YAML frontmatter 的 Markdown，根目录维护 index.md（渐进披露）与 log.md（变更历史）。
+ * OKF v0.2 stores concepts as Markdown with YAML front matter in a bundle outside the workspace. Its root
+ * index.md lists concepts for discovery and log.md records changes.
  *
- * 模块只做三件事：读、写、校验。它不碰模型、不碰审批——那两件事分别属于提示词与 ToolRuntime。
+ * This module reads, writes, and validates the bundle. Prompts and ToolRuntime handle model interaction
+ * and approvals.
  */
 export class OkfMemory {
   readonly bundle: string;
@@ -74,7 +75,7 @@ export class OkfMemory {
     return this.config.enabled;
   }
 
-  /** 列出全部概念。bundle 不存在或没开记忆时返回空数组，绝不因为“还没记忆”而报错。 */
+  /** List all concepts. A missing bundle or disabled memory yields an empty list. */
   list(): MemoryConceptMeta[] {
     if (!this.config.enabled || !existsSync(this.bundle)) return [];
     return this.walk()
@@ -84,8 +85,8 @@ export class OkfMemory {
   }
 
   /**
-   * 检索：标题命中权重最高，其次描述/标签，最后正文。query 为空时等价于列出全部。
-   * 只返回摘要，正文交给 read(id)。
+   * Rank title matches first, then description and tags, then body matches. An empty query lists all
+   * concepts. Use read(id) for the full text.
    */
   search(query: string | undefined, limit = 20): MemoryConceptMeta[] {
     const all = this.list();
@@ -107,7 +108,7 @@ export class OkfMemory {
       .map((item) => item.meta);
   }
 
-  /** 按概念 ID 读全文。 */
+  /** Read the complete concept by ID. */
   read(id: string): MemoryConcept {
     this.assertEnabled();
     const path = this.checkedPath(`${normalizeId(id)}.md`);
@@ -131,7 +132,7 @@ export class OkfMemory {
     };
   }
 
-  /** 写入或更新一个概念，并同步 index.md 与 log.md。 */
+  /** Create or update a concept and synchronize index.md and log.md. */
   remember(input: RememberInput): { id: string; path: string; created: boolean } {
     this.assertEnabled();
     if (!input.type || input.type.trim() === "") {
@@ -177,8 +178,8 @@ export class OkfMemory {
   }
 
   /**
-   * 开跑前注入系统提示词的那段摘要：只放「标题 + 概念 ID + 一句描述」。
-   * 全文不进提示词——那会把 token 预算烧在模型这趟根本用不上的概念上。
+   * Build the pre-run prompt digest from concept titles, IDs, and short descriptions. Fetching full
+   * entries on demand preserves the context budget.
    */
   digest(limit = this.config.recallLimit, maxChars = this.config.recallChars): MemoryDigest {
     const lines: string[] = [];
@@ -198,7 +199,7 @@ export class OkfMemory {
     return { concepts: lines.length, chars, text: lines.join("\n") };
   }
 
-  /** 最小自检：OKF 的硬规则（type 非空、根 index 声明版本、log 有日期分组）。 */
+  /** Check required types, the root index version, and dated log groups. */
   validate(): MemoryValidation {
     const errors: string[] = [];
     const warnings: string[] = [];
@@ -237,7 +238,7 @@ export class OkfMemory {
     return { ok: errors.length === 0, concepts: paths.length, errors, warnings };
   }
 
-  /** 重建根索引：按 type 分组，条目用 bundle 相对链接。 */
+  /** Rebuild the root index by type with bundle-relative links. */
   private rebuildIndex(): void {
     const concepts = this.list();
     const groups = new Map<string, MemoryConceptMeta[]>();
@@ -264,7 +265,7 @@ export class OkfMemory {
     writeFileSync(join(this.bundle, "index.md"), `---\nokf_version: "0.2"\n---\n\n${body}\n`, "utf8");
   }
 
-  /** 往 log.md 追加一条，日期分组新在前；同一天就并进最上面那一组。 */
+  /** Append a log entry under its date, keeping the newest date group first. */
   private appendLog(action: string, id: string, title: string, type: string): void {
     const path = join(this.bundle, "log.md");
     const today = new Date().toISOString().slice(0, 10);
@@ -274,7 +275,7 @@ export class OkfMemory {
     const titleIndex = lines.findIndex((line) => /^#\s+\S+/.test(line));
     const head = titleIndex === -1 ? ["# 更新日志"] : lines.slice(0, titleIndex + 1);
     const rest = titleIndex === -1 ? [] : lines.slice(titleIndex + 1);
-    // 按日期插入，即使系统时钟回拨也维持从新到旧的顺序。
+    // Insert by date so clock adjustments preserve reverse chronological order.
     const heading = `## ${today}`;
     const position = rest.findIndex((line) => /^##\s+/.test(line) && line.trim() <= heading);
     const start = position < 0 ? rest.length : position;
@@ -283,7 +284,7 @@ export class OkfMemory {
     writeFileSync(path, `${next.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`, "utf8");
   }
 
-  /** 从知识包根逐层检查，也拒绝尚未指向现存文件的符号链接。 */
+  /** Check each component from the bundle root, including dangling symlinks. */
   private checkedPath(name: string): string {
     const target = join(this.bundle, name);
     let path = this.bundle;
@@ -353,7 +354,7 @@ export class OkfMemory {
   }
 }
 
-/** 先校验相对路径，再去掉可选的 Markdown 后缀。 */
+/** Validate the relative path before removing an optional Markdown suffix. */
 export function normalizeId(id: string): string {
   const raw = id.trim();
   const normalized = raw.replace(/\/+$/, "").replace(/\.md$/i, "");

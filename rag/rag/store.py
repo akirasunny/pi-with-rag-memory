@@ -1,7 +1,7 @@
-"""向量库持久化：SimpleVectorStore 落盘 / 加载（参考 4-4）。
+"""Persist and reload a LlamaIndex SimpleVectorStore.
 
-用 SimpleVectorStore（JSON 文件）替代 Milvus：零服务依赖，
-ingest.py 写完以后 query.py 打开同一个目录即可。
+ingest.py writes JSON locally. query.py opens the same directory without a
+separate vector database service.
 """
 
 from __future__ import annotations
@@ -38,10 +38,10 @@ def get_embedding() -> LocalEmbedding:
     return LocalEmbedding(model_name=EMBED_MODEL)
 
 
-# ---------------------------------------------------------------- 分块（同 4-4：Markdown 按标题切，代码整文件一个节点）
+# Chunk Markdown by heading and keep each code file in one node.
 
 def _heading_of(text: str, header_path: str) -> str:
-    """取小节标题：优先用正文第一行的标题，再拼上级路径。"""
+    """Combine the parent heading path with the heading on the first line."""
     import re
 
     first = text.strip().splitlines()[0] if text.strip() else ""
@@ -66,7 +66,7 @@ def _decorate(node: TextNode, doc) -> TextNode:
 
 
 def chunk_documents(docs, chunk_size: int = 384, overlap: int = 0) -> List[TextNode]:
-    """Markdown 交给 MarkdownNodeParser 按标题切；代码整文件一个节点。"""
+    """Split Markdown by heading and keep each code file in one node."""
     parser = MarkdownNodeParser()
     inner = SentenceSplitter(chunk_size=chunk_size, chunk_overlap=overlap)
     nodes: List[TextNode] = []
@@ -93,11 +93,11 @@ def chunk_documents(docs, chunk_size: int = 384, overlap: int = 0) -> List[TextN
     return nodes
 
 
-# ---------------------------------------------------------------- 建库 / 开库
+# Build and load indexes
 
 def build_and_save(nodes: List[TextNode], store_dir: Path,
                    overwrite: bool = True) -> VectorStoreIndex:
-    """BGE 向量化写入 SimpleVectorStore，落盘到 store_dir；nodes 供 BM25 用。"""
+    """Embed nodes with BGE and persist the SimpleVectorStore in store_dir. BM25 uses the same nodes."""
     if store_dir.exists() and not overwrite:
         raise RuntimeError(f"{store_dir} 已存在；加 --overwrite 覆盖")
     embed_model = get_embedding()
@@ -110,13 +110,13 @@ def build_and_save(nodes: List[TextNode], store_dir: Path,
         show_progress=True,
     )
     store_dir.mkdir(parents=True, exist_ok=True)
-    # 整个存储目录落盘（default_vector_store.json + docstore.json 等）
+    # Persist the complete storage context, including the vector store and docstore.
     index.storage_context.persist(str(store_dir))
     return index
 
 
 def load_index(store_dir: Path) -> VectorStoreIndex:
-    """从落盘目录重建索引（向量数据直接读，不重新 embedding）。"""
+    """Load the stored index and vectors without re-embedding documents."""
     embed_model = get_embedding()
     Settings.embed_model = embed_model
     ctx = StorageContext.from_defaults(persist_dir=str(store_dir))

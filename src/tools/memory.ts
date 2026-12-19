@@ -4,11 +4,10 @@ import type { OkfMemory } from "../memory.js";
 import { integer, optionalText, text } from "./args.js";
 
 /**
- * 长期记忆的两件工具。它们和十件仓库工具一样注册进 ToolRegistry、过 PolicyEngine 与 ToolRuntime：
- * 读要 memory:read，写要 memory:write，调用照常落审计、照常受审批门口约束。
+ * Memory tools register with ToolRegistry and use PolicyEngine and ToolRuntime for authorization,
+ * approvals, and auditing. Reads require memory:read and writes require memory:write.
  *
- * 与仓库工具的区别只有一个：它们读写的不是 sandbox.root 那个仓库，而是一份独立的 OKF bundle，
- * 所以不经沙箱的仓库路径校验，路径安全由 OkfMemory 自己保证。
+ * OkfMemory enforces paths within its own OKF bundle, which is separate from sandbox.root.
  */
 export function createMemoryTools(memory: OkfMemory, options: { requireConfirmation: boolean }): ManagedTool[] {
   return [

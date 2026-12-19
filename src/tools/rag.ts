@@ -7,7 +7,7 @@ import { ToolRuntimeError } from "../domain.js";
 import type { Sandbox } from "../sandbox.js";
 import { integer, optionalText, text } from "./args.js";
 
-/** query.py --json 的输出契约（见 4-6/rag/query.py）。 */
+/** JSON response contract for rag/query.py --json. */
 const nonBlank = Type.String({ pattern: "\\S" });
 const responseSchema = Type.Object({
   question: nonBlank, mode: nonBlank, top_k: Type.Integer(),
@@ -20,13 +20,11 @@ const responseSchema = Type.Object({
 });
 
 /**
- * 外部 RAG 查询工具。它和十件仓库工具一样注册进 ToolRegistry、过 PolicyEngine 与 ToolRuntime：
- * 读要 rag:read，调用照常落审计。与仓库工具的区别只有一个：它查的不是 sandbox.root 那个仓库，
- * 而是一份独立的 RAG 服务（4-6/rag），所以不经沙箱的仓库路径校验。
+ * The external RAG tool uses the registry, policy engine, and audited runtime with rag:read permission.
+ * Its backend is separate from the sandbox repository.
  *
- * 调用形态：`python <rag.dir>/query.py --json -q "<问题>" [...]`。RAG 目录在工作区之外，
- * 但 query.py 用 __file__ 自己定位存储，与子进程 cwd 无关，因此用绝对脚本路径调用即可（sandbox.exec 的
- * cwd 恒为工作区根，这里不依赖它）。
+ * Invoke python <rag.dir>/query.py --json -q "<question>" with an absolute script path. query.py locates
+ * storage using __file__ even though sandbox.exec runs in the workspace.
  */
 export function createRagTools(rag: RagConfig, sandbox: Sandbox): ManagedTool[] {
   return [createRagQueryTool(rag, sandbox)];
@@ -76,7 +74,8 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
       risk: "read",
       permissions: ["rag:read"],
       requiresConfirmation: false,
-      // handler 内部子进程用 rag.timeoutMs；外层 deadline 要留出余量，否则会被 runtime 提前 abort。
+      // Allow time beyond rag.timeoutMs in the outer deadline so the handler can report its subprocess
+      // timeout.
       timeoutMs: rag.timeoutMs + 15_000,
       maxRetries: 0,
       idempotent: true,

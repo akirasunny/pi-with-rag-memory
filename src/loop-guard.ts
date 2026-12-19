@@ -77,7 +77,7 @@ export class LoopGuard {
   }
 }
 
-/** 单价表：与 config.model 的 *_per_million 字段同名，直接传进来即可。 */
+/** Per-million-token prices from the model configuration. */
 export interface TokenPrices {
   inputPerMillion: number;
   outputPerMillion: number;
@@ -93,20 +93,18 @@ export interface UsageWithCost {
 }
 
 /**
- * 累计进 Token 预算的只算"这一轮新算的那部分"：prompt + completion。
+ * Count newly processed prompt and completion tokens toward the token budget.
  *
- * 为什么不用 pi 报的 totalTokens：它等于 input + output + cacheRead + cacheWrite，
- * 而同一批 prompt 既进 input 又进 cacheWrite，等于一份上下文算了两遍；轮数一多，
- * 这个双份累加会先撞上 max_total_tokens，Agent 就被自己记的账拦在半路。
+ * pi's totalTokens includes input, output, cacheRead, and cacheWrite. Using that total can double-count
+ * cached prompt tokens and exhaust max_total_tokens prematurely.
  */
 export function freshTokensOf(usage: { input: number; output: number }): number {
   return usage.input + usage.output;
 }
 
 /**
- * 一次回复到底花了多少钱。模型侧报了就以它为准；
- * 离线脚本决策器（faux）算出的钱恒为 0，此时按单价自己折算，
- * 否则 MAX_COST 这条预算在课堂与 CI 里永远不会触发。
+ * Use the model's reported cost when available. The offline faux decider reports zero, so calculate its
+ * cost from configured prices to exercise MAX_COST in demos and CI.
  */
 export function costUsdOf(usage: UsageWithCost, prices: TokenPrices): number {
   if (usage.cost.total > 0) return usage.cost.total;

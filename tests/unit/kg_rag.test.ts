@@ -6,7 +6,7 @@ const source = { index: 1, file: "policy.md", heading: "Login", score: 0.1, snip
 const payload = { ...args, mode: "hybrid", top_k: 5, answer: "30 minutes [1]", llm_error: null, citations: [source] };
 const result = { exit_code: 0, signal: null, stdout: JSON.stringify(payload), stderr: "", timed_out: false, truncated: false, duration_ms: 1 };
 
-describe("rag_query 治理与后端契约", () => {
+describe("rag_query governance and backend contract", () => {
   it.each(["reviewer", "developer", "maintainer"])("%s 可读且有成功审计", async role => {
     const h = createWorkspaceHarness();
     vi.spyOn(h.sandbox, "exec").mockResolvedValue(result);
@@ -16,7 +16,7 @@ describe("rag_query 治理与后端契约", () => {
     expect(h.store.listAudit()).toContainEqual(expect.objectContaining({ tool_name: "rag_query", status: "success" }));
   });
 
-  it("无效输入及禁用状态不启动进程", async () => {
+  it("rejects invalid input and disabled queries before spawning a process", async () => {
     const h = createWorkspaceHarness();
     const exec = vi.spyOn(h.sandbox, "exec").mockResolvedValue(result);
     for (const invalid of [{ top_k: 1.5 }, { top_k: 0 }, { top_k: 21 }, { top_k: "3" }, { extra: true },
@@ -29,7 +29,7 @@ describe("rag_query 治理与后端契约", () => {
     expect(exec).not.toHaveBeenCalled();
   });
 
-  it("区分超时、后端失败与输出损坏", async () => {
+  it("distinguishes timeouts, backend failures, and malformed output", async () => {
     const h = createWorkspaceHarness();
     const exec = vi.spyOn(h.sandbox, "exec");
     exec.mockResolvedValueOnce({ ...result, timed_out: true });
@@ -43,7 +43,7 @@ describe("rag_query 治理与后端契约", () => {
     }
   });
 
-  it("模型不可用时保留检索证据", async () => {
+  it("retains retrieved evidence when the model is unavailable", async () => {
     const h = createWorkspaceHarness();
     vi.spyOn(h.sandbox, "exec").mockResolvedValue({ ...result, stdout: JSON.stringify({
       ...payload, answer: null, llm_error: "Generation provider unavailable",

@@ -1,27 +1,21 @@
-# 任务知识住在这份文件里：一类任务打开哪个仓库、按什么顺序干、拿什么算交付、
-# 什么不能碰、这一路的审批怎么配，全在这里说清。
+# Each task defines its workspace, procedure, deliverable, write restrictions, and approval policy.
 #
-# src/tasks.ts 只是解释器，src/ 下面任何 TypeScript 文件都不出现任务名。
-# 所以"接第三类任务要几天"的答案是：在这份 YAML 里加一个条目、配一份决策脚本，
-# TypeScript 一行都不改。debt_audit 就是这条论据，它是纯配置新增的任务类型。
+# src/tasks.ts interprets these entries. Adding debt_audit required a YAML entry and a decision script
+# without changes to the interpreter.
 #
-# 字段规格（键名锁定，相对路径都相对 config/ 目录解析）：
-#   display_name       给人看的任务名，进提示词与 CLI 输出
-#   match: [关键词]    一句话目标里出现任一关键词就路由到这一类；自上而下第一个命中的赢，
-#                      所以特异词写在前面，"文档""测试"这种宽泛词不要单列
-#   workspace          本类任务打开的仓库目录，覆盖 platform.yaml 的 sandbox.root
-#   script             离线决策脚本（课堂与 CI 用它，不联网）；接真模型时这一项留空即可
-#   brief              写进系统提示词"本次任务"那一段的工作简报
-#   deliverable        交付物路径，与 brief 一起进提示词
-#   test_command       本类任务的测试命令；不声明时 run_test 明确拒绝执行
-#   budget             覆盖 platform.yaml 的 runtime 预算，只写要改的那几项
-#   deny_write_extra   本类任务独有的禁止写入路径，追加到 sandbox.deny_write 之后
-#   approval:          这一类任务的审批口径，三个键都能省略（省略就沿用 platform.yaml 的 hitl 段）
-#     gate               门口开关：auto（工具自带的确认要求说了算）/ none（一个都不拦，审计留 APPROVAL_GATE_OFF）
-#                        / 工具名单（点名的这些即使自带不需确认也要过人）
-#     via                裁定开关：local（本地 approvals 表）/ http（LangGraph 那张图）
-#     approvers          审批名单：哪些角色批的才算数；空名单＝谁批都不算，图在第一道门弹回
-#   gate 与 via 是正交的两维：关掉门口不等于放开审批，换成图也不等于门口开着。
+# Field names are fixed. Resolve relative paths against config/.
+# display_name appears in the prompt and CLI.
+# match lists literal goal keywords. The first matching task wins. Prefer specific terms to broad words
+# such as “documentation” or “tests”.
+# workspace overrides platform.yaml's sandbox.root.
+# script selects the offline decision script for demos and CI. It may be omitted for live runs.
+# brief supplies task instructions to the system prompt. deliverable supplies the expected output path.
+# test_command configures run_test. Omitting it disables test execution for this task.
+# budget overrides individual runtime limits. deny_write_extra extends sandbox.deny_write.
+# approval fields inherit global HITL defaults when omitted. gate selects calls requiring approval (auto,
+# none, or additional tool names). none records APPROVAL_GATE_OFF. via selects local SQLite or the HTTP
+# graph independently of gate. approvers lists eligible roles. An empty list causes the graph to reject
+# the request.
 tasks:
   understand:
     display_name: 任务一 · 代码理解（把登录逻辑写成说明文档）
@@ -38,8 +32,8 @@ tasks:
     budget:
       max_turns: 10
       max_tool_calls: 100
-    # 任务一只写一份文档：门口按工具自带要求走（写文件要人确认），裁定留在本地表，
-    # 所以离线演示与单测都不依赖那个 HTTP 服务。
+    # The documentation task writes one file. Use the tool's confirmation requirement and local approvals
+    # so offline demos and tests can run independently of the HTTP service.
     approval:
       gate: auto
       via: local
@@ -55,7 +49,7 @@ tasks:
     deliverable: src/auth/session-policy.ts
     deny_write_extra:
       - "tests/**"
-    # 受控例外：禁写名单封住整个 tests/，这里再单开一个目录，只让新增测试落在里面。
+    # Protect existing tests while allowing additions in this subdirectory.
     allow_write_extra:
       - "tests/generated/**"
     brief: |
@@ -67,9 +61,9 @@ tasks:
     budget:
       max_turns: 10
       max_tool_calls: 100
-    # 任务二会改源码，还允许跑仓库里的 npm script：run_test 自带"不需确认"，这里点名把它追加进门口。
-    # 审批由 LangGraph 那张图裁定，名单放宽到 maintainer 或 tech_lead 任一人。
-    # 服务没起来时用 `HITL_MODE=disabled` 前缀退到本地表——命令行那一层永远大过这份文件。
+    # This task edits source and runs repository npm scripts. Require review for run_test and let the
+    # graph accept a maintainer or tech_lead. HITL_MODE=disabled overrides via and uses local approvals
+    # when the service is unavailable.
     approval:
       gate:
         - run_test
@@ -91,8 +85,8 @@ tasks:
     budget:
       max_turns: 6
       max_tool_calls: 6
-    # 任务三关掉门口：一次检索、一份新报告，不动任何已有文件，沙箱的 deny_write 红线照旧生效。
-    # 门是关了的，但每次都留一条 APPROVAL_GATE_OFF 的审计——"没人看着"和"没记录"是两件事。
+    # This task searches once and writes a new report. Sandbox write restrictions still apply. Each
+    # skipped approval records APPROVAL_GATE_OFF.
     approval:
       gate: none
       via: local

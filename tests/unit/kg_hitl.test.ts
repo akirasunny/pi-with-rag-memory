@@ -7,10 +7,9 @@ import { ToolRuntime } from "../../src/runtime.js";
 import { createWorkspaceHarness } from "./helpers/workspace.js";
 
 /**
- * 这里打的桩说的是 hitl/service.py 的接口形状：字段用 snake_case、状态只有
- * awaiting_human / approved / rejected 三种、错误靠 code 字段传。
- * 真图的规则（谁能批、能不能自批）由 hitl 那侧的 pytest 与课堂转录负责，
- * 这一层只验"运行时有话能问到图、图的回答能原样收回来"。
+ * This stub mirrors hitl/service.py with snake_case fields, awaiting_human / approved / rejected states,
+ * and errors in code. Python tests cover graph policy. These tests verify requests and responses at the
+ * runtime boundary.
  */
 interface StubCall {
   method: string;
@@ -47,7 +46,7 @@ const server = createServer(async (request: IncomingMessage, response: ServerRes
 
 beforeAllServer();
 function beforeAllServer() {
-  // 顶层起服务：vitest 的 beforeAll 在并发文件里也保证先于用例，这里图省事直接同步 listen 端口 0。
+  // Listen on an ephemeral port before running the tests.
 }
 
 async function startStub(): Promise<string> {
@@ -73,14 +72,14 @@ function hitlConfig(overrides: Partial<HitlConfig> = {}): HitlConfig {
   };
 }
 
-describe("HitlGateway 的 HTTP 契约", () => {
-  it("disabled 模式的网关一次请求都不发", async () => {
+describe("HitlGateway HTTP contract", () => {
+  it("sends no requests in disabled mode", async () => {
     const gateway = disabledHitlGateway();
     expect(gateway.enabled).toBe(false);
     await expect(gateway.getTicket("x")).rejects.toThrowError(/HITL_DISABLED|没有挂审批工作流/);
   });
 
-  it("提单时把审批名单与 snake_case 字段一起发给图", async () => {
+  it("submits eligible roles with snake_case ticket fields", async () => {
     calls.length = 0;
     const gateway = createHitlGateway(hitlConfig());
     const verdict = await gateway.openTicket({
@@ -107,7 +106,7 @@ describe("HitlGateway 的 HTTP 契约", () => {
     expect(calls[0]?.body).not.toHaveProperty("camelCaseKeys");
   });
 
-  it("名单是空的时候照样原样发空数组，运行时不替它补一个默认角色", async () => {
+  it("forwards an empty role list unchanged", async () => {
     calls.length = 0;
     await createHitlGateway(hitlConfig({ approvers: [] })).openTicket({
       ticketId: "approval-empty",
@@ -121,12 +120,12 @@ describe("HitlGateway 的 HTTP 契约", () => {
       risk: "write",
       reason: "该动作必须绑定参数后由人确认",
     });
-    // 空名单是失败关闭的配置错误，必须由图说破；这边一旦"顺手补个 maintainer"，
-    // 配置里那份漏写就被静默修好了，谁也发现不了。
+    // The graph must report an empty allowlist. Adding a default maintainer here would conceal a
+    // configuration error.
     expect(calls[0]?.body).toMatchObject({ approvers: [] });
   });
 
-  it("答复带上审批人角色，图才知道他有资格没有", async () => {
+  it("sends the reviewer's roles with a decision", async () => {
     calls.length = 0;
     nextStatus = "approved";
     nextCode = "APPROVED";
@@ -141,26 +140,26 @@ describe("HitlGateway 的 HTTP 契约", () => {
     expect(verdict.status).toBe("approved");
   });
 
-  it("图返回错误码时，原样抛成 HitlGatewayError", async () => {
+  it("propagates graph error codes through HitlGatewayError", async () => {
     failWith = { status: 409, code: "TICKET_NOT_AWAITING_HUMAN" };
     await expect(createHitlGateway(hitlConfig()).getTicket("gone")).rejects.toBeInstanceOf(HitlGatewayError);
     await expect(createHitlGateway(hitlConfig()).getTicket("gone")).rejects.toMatchObject({ code: "TICKET_NOT_AWAITING_HUMAN" });
     failWith = undefined;
   });
 
-  it("没配密钥就直接拒绝，不会裸奔去连图", async () => {
+  it("rejects a missing key before contacting the graph", async () => {
     const saved = process.env.UNIT_HITL_KEY;
     delete process.env.UNIT_HITL_KEY;
     await expect(createHitlGateway(hitlConfig()).getTicket("x")).rejects.toMatchObject({ code: "HITL_KEY_MISSING" });
     process.env.UNIT_HITL_KEY = saved;
   });
 
-  it("图连不上时报 HITL_UNREACHABLE，调用方据此拒绝执行", async () => {
+  it("reports HITL_UNREACHABLE so callers can deny execution", async () => {
     const gateway = createHitlGateway(hitlConfig({ baseUrl: "http://127.0.0.1:1" }));
     await expect(gateway.getTicket("x")).rejects.toMatchObject({ code: "HITL_UNREACHABLE" });
   });
 
-  it("列工单读的是 tickets 数组", async () => {
+  it("reads ticket listings from the tickets array", async () => {
     const listServer = createServer((_request, response) => {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ tickets: [{ ticket_id: "a", status: "awaiting_human", code: "AWAITING_HUMAN" }], total: 1 }));
@@ -175,8 +174,8 @@ describe("HitlGateway 的 HTTP 契约", () => {
   });
 });
 
-describe("审批挂在图上时的 Runtime", () => {
-  it("图上批下来之后，工具在这一次运行里真的落了盘", async () => {
+describe("Runtime with graph-backed approvals", () => {
+  it("writes the file in the same run after graph approval", async () => {
     const harness = createWorkspaceHarness();
     nextStatus = "awaiting_human";
     nextCode = "AWAITING_HUMAN";
@@ -184,7 +183,7 @@ describe("审批挂在图上时的 Runtime", () => {
     const context = harness.context();
     calls.length = 0;
 
-    // 桩默认回 awaiting_human，所以这里先派一个后台"审批人"：看到单子就批。
+    // The stub defaults to awaiting_human. Start a background reviewer to approve the incoming ticket.
     const gate = runtime.gateForPi({
       context,
       toolCallId: "call-approve",
@@ -207,14 +206,14 @@ describe("审批挂在图上时的 Runtime", () => {
     expect(executed.ok).toBe(true);
     expect(harness.read("docs/login.md")).toContain("# 登录");
     expect(harness.store.getApproval(approvalId)?.status).toBe("consumed");
-    // 图给了答复，这条 trace 上就不该再挂着"待审批"：Loop 每轮收尾都读这个标记，
-    // 它还在的话，运行会以 AWAITING_APPROVAL 收口，后面那一轮"文档已交付"永远轮不到。
+    // Clear the pending marker after the decision so the loop can reach delivery instead of stopping with
+    // AWAITING_APPROVAL.
     expect(runtime.pendingApproval(context.traceId)).toBeUndefined();
     nextStatus = "awaiting_human";
     nextCode = "AWAITING_HUMAN";
   });
 
-  it("人工拒绝：这次调用被拦死，本地单也留在拒绝态", async () => {
+  it("blocks the call and marks the local ticket rejected after human denial", async () => {
     const harness = createWorkspaceHarness();
     const runtime = new ToolRuntime(harness.registry, harness.policy, harness.store, createHitlGateway(hitlConfig()), 2000);
     nextStatus = "rejected";
@@ -228,7 +227,7 @@ describe("审批挂在图上时的 Runtime", () => {
     });
     expect(gate.block).toBe(true);
     expect(String(gate.reason)).toContain("HUMAN_REJECTED");
-    // 人说了不，这次运行就到此为止：terminate 让 Loop 收口，模型没有机会再讲一个相反的收尾。
+    // A human rejection terminates the run before the model can issue a contradictory final reply.
     expect(gate.terminate).toBe(true);
     expect(harness.store.listApprovals("approved")).toHaveLength(0);
     expect(runtime.pendingApproval(context.traceId)).toBeUndefined();
@@ -236,7 +235,7 @@ describe("审批挂在图上时的 Runtime", () => {
     nextCode = "AWAITING_HUMAN";
   });
 
-  it("图不可达时不执行，也不留一张看起来还在等人的单", async () => {
+  it("closes the ticket without executing when the graph is unreachable", async () => {
     const harness = createWorkspaceHarness();
     const offline = createHitlGateway(hitlConfig({ baseUrl: "http://127.0.0.1:1" }));
     const runtime = new ToolRuntime(harness.registry, harness.policy, harness.store, offline, 1000);
@@ -253,7 +252,7 @@ describe("审批挂在图上时的 Runtime", () => {
     expect(harness.registry.getByModelName("write_file")).toBeTruthy();
   });
 
-  it("审批图批的是哪个仓库，写在单子的 workspace 字段里", async () => {
+  it("binds the approved repository to the ticket workspace", async () => {
     const harness = createWorkspaceHarness();
     const runtime = new ToolRuntime(harness.registry, harness.policy, harness.store, createHitlGateway(hitlConfig()), 2000);
     calls.length = 0;
@@ -271,7 +270,7 @@ describe("审批挂在图上时的 Runtime", () => {
     nextCode = "AWAITING_HUMAN";
   });
 
-  it("阶段二那条路（审批没挂图）只拦这一次调用，不宣布整轮结束", async () => {
+  it("blocks the current call for local approval without terminating the run", async () => {
     const harness = createWorkspaceHarness();
     const context = harness.context();
     const gate = await harness.runtime.gateForPi({
@@ -280,8 +279,8 @@ describe("审批挂在图上时的 Runtime", () => {
       modelName: "write_file",
       args: { path: "docs/late.md", content: "x" },
     });
-    // 没有图可问，所以这张单是"留给下一次运行去批"的：block 有，terminate 没有。
-    // Loop 靠 pendingApproval 这个标记停在原地，等的是 approvals 那条命令行。
+    // Local approval can arrive in a later run. Block the call and let pendingApproval pause the loop
+    // until a CLI decision.
     expect(gate.block).toBe(true);
     expect(gate.terminate).toBeUndefined();
     expect(gate.code).toBe("APPROVAL_REQUIRED");

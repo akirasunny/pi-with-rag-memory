@@ -2,14 +2,11 @@ import { createHash } from "node:crypto";
 import { estimateTokens } from "@earendil-works/pi-agent-core";
 
 /**
- * 上下文预算的单一出口。三件事都在这里做，别处不许各写一份：
- *   1) renderContext —— 把跑了几轮之后越堆越长的对话压回一个能复现的形状；
- *   2) summarizeStep —— 旧步骤只留一行，格式固定，人可以逐字比对；
- *   3) clipForAudit —— 工具全文不进数据库，进的是按行截断的头部 + 全量哈希。
+ * renderContext bounds the conversation deterministically. summarizeStep reduces older steps to a line
+ * each. clipForAudit stores whole leading lines and a hash of the complete output.
  *
- * 为什么不用 pi 自带的 compact()：它要调一次模型生成摘要，摘要文字每次跑都不一样，
- * 离线跑（脚本决策器）根本没有可用的摘要模型，课后复现和评估器对账都无从下手。
- * 这里的压缩不请模型帮忙，纯按规则裁剪，同一份输入永远得到同一份输出。
+ * pi's compact() asks a model to summarize. Rule-based compression works with the offline decider and
+ * reproduces the same output for evaluation.
  */
 export interface ContextRules {
   keepRecentTurns: number;
@@ -17,7 +14,7 @@ export interface ContextRules {
   auditMaxChars: number;
 }
 
-/** 没配 context 段时的兜底：与 config/platform.yaml 里写的值一致。 */
+/** Fallback limits match config/platform.yaml. */
 export const DEFAULT_CONTEXT_RULES: ContextRules = {
   keepRecentTurns: 2,
   auditMaxLines: 30,
@@ -31,7 +28,7 @@ export interface RenderableMessage {
 }
 
 export interface ContextStats {
-  /** 这次渲染是否真的换掉了上下文。摘要不比原文短时宁可不换：逐字保留更重要。 */
+  /** Whether rendering replaced any context. Keep the original when the summary would be longer. */
   applied: boolean;
   steps_total: number;
   steps_summarized: number;
@@ -73,7 +70,7 @@ function canonicalArgs(value: unknown): string {
   return entries.map(([key, item]) => `${key}=${typeof item === "string" ? item : JSON.stringify(item)}`).join(", ");
 }
 
-/** assistant 一条 + 紧跟其后的若干 toolResult = 一步。其余消息不参与压缩，永远逐字留着。 */
+/** An assistant message and its following toolResult messages form one step. Preserve other messages verbatim. */
 function splitSteps(messages: RenderableMessage[]): { pinned: RenderableMessage[]; steps: RenderableMessage[][] } {
   const pinned: RenderableMessage[] = [];
   const steps: RenderableMessage[][] = [];
@@ -92,8 +89,8 @@ function splitSteps(messages: RenderableMessage[]): { pinned: RenderableMessage[
 }
 
 /**
- * 一行摘要要回答的是"这一步干了什么、结果如何、还想看的话怎么回去"。
- * 参数照抄进摘要，模型才能原样重发；不写结果正文，避免摘要本身又长成一个新的上下文包袱。
+ * Summarize the action and result, including exact arguments for replay. Omit the result body to keep the
+ * summary small.
  */
 export function summarizeStep(index: number, step: RenderableMessage[]): string {
   const assistant = step.find((message) => message.role === "assistant");
@@ -136,11 +133,9 @@ function summaryMessage(summaries: string[]): RenderableMessage {
 }
 
 /**
- * 渲染前后的"体量"必须用同一把尺子逐条量，所以这里用 pi 的 estimateTokens（字符/4 的保守启发式，
- * 每条消息各算各的），不用 estimateContextTokens：后者一发现 assistant 消息带着 provider 回报的
- * usage，就直接把那个 usage 数当结果返回——压缩前后取的是同一条 assistant 消息的 usage，
- * 数字永远相等，也就回答不了"这次渲染到底省下了多少"。
- * 两个口径下 role 为 system 的消息都记 0，所以这两个数是"对话正文"的量，不含系统提示词。
+ * Use pi's per-message estimateTokens heuristic (roughly one token per four characters) before and after
+ * rendering. estimateContextTokens may reuse the same provider usage in both cases and hide savings.
+ * Exclude system messages from both counts.
  */
 function tokenSum(messages: RenderableMessage[]): number {
   return messages.reduce((total, message) => total + estimateTokens(message as never), 0);
@@ -164,7 +159,7 @@ export function renderContext(
   const rendered = [...pinned, summaryMessage(summaries), ...kept.flat()];
   const charsAfter = rendered.reduce((total, message) => total + textOf(message.content).length, 0);
 
-  // 摘要行本身也要占地方。旧步骤都很短的时候，"压缩"反而更长——那就别压，逐字留着。
+  // Keep short steps verbatim when a summary would take more space.
   if (charsAfter >= charsBefore) {
     return { messages, stats: statsOf(messages, steps.length, 0, false, charsBefore, tokensBefore) };
   }
@@ -200,9 +195,8 @@ function sha256(text: string): string {
 }
 
 /**
- * 审计与 Trace 存的是"发生过什么"，不是"全文是什么"。
- * 按行截断（绝不从行中间切断），留下全量行数与整份文本的哈希：
- * 事后要证明"模型当时看到的就是这一份"，拿哈希对哈希即可，不必把 12k 字符塞进数据库。
+ * Keep a whole-line preview, total line count, and full-text hash so an audit can verify the original
+ * without storing the entire tool result.
  */
 export interface AuditClip {
   text: string;

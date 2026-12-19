@@ -1,9 +1,8 @@
-"""审批图那层 HTTP 门面的契约测试。
+"""Test the HTTP contract consumed by src/hitl/client.ts and its test doubles.
 
-TypeScript 侧（src/hitl/client.ts）打的是这套形状，它的单测用的是自己写的桩。
-桩和真服务各说各话是这类集成最典型的翻车方式，所以这一份测试把"线上到底长什么样"钉死：
-状态只有 awaiting_human / approved / rejected 三种、错误一律走 code 字段、
-重复提单 409、答复一张不等人的单 409、除了 /health 全都要 Bearer token。
+Ticket states are awaiting_human, approved, or rejected. Errors carry a code.
+Duplicate tickets and decisions on inactive tickets return 409. Every endpoint
+except /health requires a bearer token.
 """
 
 from __future__ import annotations
@@ -60,7 +59,7 @@ def test_opening_a_ticket_leaves_the_graph_waiting_for_a_human():
     assert body["interrupt"]["tool_name"] == "write_file"
     assert body["interrupt"]["args_digest"] == "sha256:deadbeef"
     assert body["interrupt"]["actions"] == ["approve", "reject"]
-    # 单子要带着名单到人手里：不看名单就答"批"，批完才知道自己根本没资格。
+    # Include eligible roles on the ticket so the reviewer can check them before responding.
     assert body["interrupt"]["approvers"] == ["maintainer"]
 
 
@@ -94,7 +93,7 @@ def test_a_clean_approve_ends_the_ticket_approved():
             "decided_by": "manager-1",
             "feedback": "可以落库",
         }
-        # 批完的单不接受第二次答复：否则"这次到底批没批"会有两个答案。
+        # Reject a second decision once a ticket is resolved.
         twice = client.post(
             "/tickets/t-approve/resume",
             json={"action": "reject", "actor": "manager-2", "roles": ["maintainer"]},
@@ -129,7 +128,7 @@ def test_an_initiator_outside_the_roster_never_reaches_a_human():
 def test_an_empty_roster_fails_closed_over_http_too():
     with TestClient(service.app) as client:
         opened = client.post("/tickets", json=ticket("t-noroster", approvers=[]), headers=AUTH).json()
-    # 名单为空是配置漏写。这边不替它补默认角色，补了就把配置错误藏起来了。
+    # Preserve an empty role list so the graph can report the configuration error.
     assert opened["code"] == "NO_APPROVER_CONFIGURED"
     assert "interrupt" not in opened
 

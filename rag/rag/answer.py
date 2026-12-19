@@ -1,4 +1,4 @@
-"""上下文装配与带引用的回答提示词（沿用 4-4 的规则）。"""
+"""Assemble evidence and build the prompt for a cited answer."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def label(hit_or_node) -> str:
 
 
 def assemble(hits, max_chars: int | None = None) -> str:
-    """把命中的节点拼成带编号的上下文。"""
+    """Format retrieved nodes as numbered evidence passages."""
     parts = []
     for i, hit in enumerate(hits, 1):
         text = hit.node.text.strip()

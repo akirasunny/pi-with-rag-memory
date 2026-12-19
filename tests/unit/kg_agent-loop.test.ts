@@ -29,8 +29,8 @@ function auditCodes(harness: WorkspaceHarness, traceId: string): string[] {
     .map((row) => `${String(row.event_type)}:${String(row.tool_name)}:${String(row.code)}`);
 }
 
-describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
-  it("首次模型请求前记录实际注入的摘要长度", async () => {
+describe("Offline agent loop with scripted decisions and governed repository tools", () => {
+  it("records the injected digest length before the first model request", async () => {
     const harness = createWorkspaceHarness();
     await harness.approveAndRun("memory_remember", { id: "entry", title: "入口", type: "Code", body: "详细说明" });
     const expected = "- [入口](/entry.md)";
@@ -48,7 +48,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     }
   });
 
-  it("按脚本读代码并收尾，全程不联网", async () => {
+  it("reads code and finishes offline according to the script", async () => {
     const harness = harnessWithLogin();
     const result = await run(harness, [
       { text: "先定位登录入口。", tool_calls: [{ name: "search_code", args: { pattern: "login", path: "src" } }] },
@@ -70,7 +70,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     );
   });
 
-  it("faux 也按真实规则算 Token：预算在没有网关时依然有效", async () => {
+  it("enforces the token budget for the faux provider without a gateway", async () => {
     const harness = harnessWithLogin();
     const small = await run(harness, [{ text: "结束。" }]);
     expect(small.budget.total_tokens).toBeGreaterThan(0);
@@ -84,7 +84,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     expect(big.budget.cost_usd).toBeGreaterThanOrEqual(0);
   });
 
-  it("写文件被拦在审批上：Loop 停下、文件不落盘，审批后才执行", async () => {
+  it("pauses for approval before writing the file", async () => {
     const harness = harnessWithLogin();
     const target = join(harness.workspace, "artifacts", "login-flow.md");
     const result = await run(harness, [
@@ -101,7 +101,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     expect(harness.read("artifacts/login-flow.md")).toBe("# 登录调用链\n");
   });
 
-  it("越界读 .env：策略在模型之外拦住，密钥不回喂也不落审计", async () => {
+  it("blocks access to .env and keeps secrets out of tool feedback and audit records", async () => {
     const harness = harnessWithLogin();
     const result = await run(harness, [
       { text: "看看环境变量文件。", tool_calls: [{ name: "read_file", args: { path: ".env" } }] },
@@ -113,7 +113,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     expect(result.final_answer).toContain("被拒");
   });
 
-  it("相同调用重复第三次被 Loop Guard 掐掉，前两次照常执行", async () => {
+  it("blocks the third repeated call after executing the first two", async () => {
     const harness = harnessWithLogin();
     const repeat = { name: "list_files", args: { pattern: "**/*.ts", path: "src" } };
     const result = await run(harness, [
@@ -127,7 +127,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     expect(auditCodes(harness, result.trace_id)).toContain("policy_decision:list_files:REPEATED_TOOL_CALL");
   });
 
-  it("模型给的参数不合契约：pi 先按 Schema 拦下，Runtime 补一条带原因的审计与 Trace", async () => {
+  it("audits and traces pi schema rejections with the reason", async () => {
     const harness = harnessWithLogin();
     const result = await run(harness, [
       { tool_calls: [{ name: "list_files", args: { path: "src" } }] },
@@ -142,7 +142,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     expect(String(denied?.payload_json)).toContain("pattern");
   });
 
-  it("plan 模式里写操作一律拦住：同一份脚本，换个模式就有不同结局", async () => {
+  it("blocks writes from the same script in plan mode", async () => {
     const harness = harnessWithLogin();
     const result = await runManagedAgent(harness.platform, {
       prompt: "整理登录逻辑",
@@ -161,7 +161,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     expect(existsSync(join(harness.workspace, "artifacts", "plan.md"))).toBe(false);
   });
 
-  it("只给 reviewer 角色时，写操作在 RBAC 这一层就被挡住", async () => {
+  it("denies writes through RBAC for a reviewer-only caller", async () => {
     const harness = harnessWithLogin();
     const result = await runManagedAgent(harness.platform, {
       prompt: "整理登录逻辑",
@@ -179,7 +179,7 @@ describe("离线 Agent Loop：脚本决策器 + 十件工具 + 治理", () => {
     expect(existsSync(join(harness.workspace, "artifacts", "plan.md"))).toBe(false);
   });
 
-  it("提示词渲染进 Trace：交付时能说清这次用的是哪个版本、哪个哈希", async () => {
+  it("traces the rendered prompt version and hash", async () => {
     const harness = harnessWithLogin();
     const result = await run(harness, [{ text: "结束。" }]);
     const rows = harness.store.getTrace(result.trace_id);

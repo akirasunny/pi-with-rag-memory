@@ -15,7 +15,7 @@ import { createGatewayProvider } from "./provider.js";
 
 export const SCRIPTED_PROVIDER = "managed-script";
 export const SCRIPTED_MODEL_ID = "decider";
-/** pi 的 provider 分发只认内置 API 名；脚本决策器借这个名字挂号，实现走我们自己的 streamSimple。 */
+/** pi dispatches by built-in API name. The scripted provider registers under one and supplies its own streamSimple. */
 export const SCRIPTED_API = "openai-completions";
 
 export interface ScriptedToolCall {
@@ -37,9 +37,9 @@ export function loadDeciderScript(path: string): ScriptedStep[] {
 }
 
 /**
- * 决策器只有一个出口 createDecider：给了脚本就用脚本假模型，没给就连阶段本网关。
- * 两条路都返回 { kind, models, model, registerTo }：
- * 自己跑 Loop 用 models.streamSimple，交给 pi 的扩展点调 registerTo(pi)。
+ * createDecider uses a script when supplied and otherwise connects to the gateway. Both return { kind,
+ * models, model, registerTo }. The custom loop uses models.streamSimple and the pi extension calls
+ * registerTo(pi).
  */
 export function createDecider(config: PlatformConfig, script?: ScriptedStep[]) {
   const models = createModels();
@@ -59,8 +59,8 @@ export function createDecider(config: PlatformConfig, script?: ScriptedStep[]) {
 
   const faux = fauxProvider({
     provider: SCRIPTED_PROVIDER,
-    // pi 只认内置 API 名做分发，脚本决策器借 openai-completions 这个名字挂号，
-    // 真正的实现由下面 registerProvider 里的 streamSimple 提供。
+    // Register under the built-in openai-completions API name so pi dispatches to our streamSimple
+    // implementation.
     api: SCRIPTED_API,
     models: [
       {
@@ -85,8 +85,8 @@ export function createDecider(config: PlatformConfig, script?: ScriptedStep[]) {
     registerTo: (pi: ExtensionAPI) =>
       pi.registerProvider(SCRIPTED_PROVIDER, {
         name: "离线脚本决策器",
-        // 脚本决策器不发网络请求：baseUrl 与 apiKey 只是把 pi 的鉴权检查走通，
-        // 真正的响应由 streamSimple 从脚本队列里取。
+        // baseUrl and apiKey satisfy pi's authentication checks. streamSimple takes responses from the
+        // script queue without network requests.
         baseUrl: "http://127.0.0.1:1",
         apiKey: "managed-script-offline",
         api: SCRIPTED_API,
@@ -108,47 +108,47 @@ export function createDecider(config: PlatformConfig, script?: ScriptedStep[]) {
 
 export type Decider = ReturnType<typeof createDecider>;
 
-/** 决策器口径：auto=有离线脚本就用它，没有才连网关；mock=只准离线；real=只准真模型。 */
+/** auto prefers offline scripts, mock requires an offline script, and real requests the live model. */
 export type DeciderRequest = "auto" | "mock" | "real";
 
 export interface DeciderSelection {
   requested: DeciderRequest;
   kind: Decider["kind"];
-  /** 人话说明这一趟是谁在决策、为什么。开头打印一行，同时进 trace。 */
+  /** Explain the selected decider and reason in both startup output and the trace. */
   reason: string;
-  /** 用的哪份离线脚本；连网关时为 null。 */
+  /** Offline script used for this run, or null for the gateway. */
   script: string | null;
   modelId: string;
-  /** 要的是真模型、拿到的却是离线脚本：这一位为 true 时必须在输出里说破，不许静默换脑袋。 */
+  /** Set when a live request falls back to a script. Announce the fallback in the output. */
   degraded: boolean;
 }
 
 export interface SelectDeciderOptions {
   requested?: DeciderRequest;
-  /** 调用方点名的脚本路径，优先于任务条目里的 script。 */
+  /** Caller-supplied script path takes precedence over the task script where overrides are allowed. */
   scriptPath?: string;
-  /** 已经在内存里的脚本步骤（单测用），给了它就不再读文件。 */
+  /** Inline script steps for tests. Supplying them skips the file read. */
   inlineScript?: ScriptedStep[];
-  /** 测试与 CI 在这里注入，避免为了跑断言去改真实环境变量。 */
+  /** Inject environment values for tests and CI. */
   hasApiKey?: boolean;
 }
 
-/** 一份离线脚本的来源：要么是指名的文件，要么是内存里的步骤。 */
+/** Offline steps can come from a named file or from memory. */
 interface OfflineSource {
   scriptPath?: string;
   inlineSteps?: ScriptedStep[];
 }
 
 /**
- * 选决策器只有一个入口。两条入口（CLI 与 pi 扩展点）都调它，所以"降级"这件事
- * 不可能在一边做了另一边忘了；抛错也在这里统一抛——宁可不开跑，也不让 pi 用自己的模型顶上。
+ * The CLI and pi extension share selection, fallback, and failure handling. Fail explicitly if selection
+ * fails so pi cannot substitute its own model.
  */
 export function selectDecider(
   config: PlatformConfig,
   options: SelectDeciderOptions = {},
 ): { decider: Decider; selection: DeciderSelection } {
   const requested = options.requested ?? "auto";
-  // 命令行传进来的是字符串，类型在这儿拦不住：口径写错就直接失败，别让它悄悄走 auto 那条路。
+  // Validate raw CLI mode strings here so typos cannot silently select auto.
   if (requested !== "auto" && requested !== "mock" && requested !== "real") {
     throw new Error(`DECIDER_MODE: 口径只能是 auto / mock / real，收到 ${String(requested)}`);
   }
@@ -156,7 +156,7 @@ export function selectDecider(
   const hasApiKey = options.hasApiKey ?? Boolean(process.env[apiKeyEnv]);
   const gatewayModel = `${config.model.providerId}/${config.model.id}`;
   const scriptedModel = `${SCRIPTED_PROVIDER}/${SCRIPTED_MODEL_ID}`;
-  // 这一趟真正拿来决策的那份脚本，来自哪个来源就在账上写谁的名字。
+  // Record the source of the script actually used.
   const callerScript = { scriptPath: options.scriptPath ?? config.task?.script, inlineSteps: options.inlineScript };
 
   const offlineName = (source: OfflineSource) =>
@@ -171,7 +171,7 @@ export function selectDecider(
         requested,
         kind: "scripted" as const,
         reason,
-        // 记账只留文件名：整条绝对路径又长又每台机器不同，转录里没法逐字对。
+        // Store the basename so transcripts compare consistently across machines.
         script: offlineName(source),
         modelId: scriptedModel,
         degraded,
@@ -196,7 +196,8 @@ export function selectDecider(
 
   if (requested === "real") {
     if (hasApiKey) return buildGateway();
-    // real 不许拿调用方点名的脚本凑数，唯一认可的退路是任务条目里那份——那本来就是这类任务的干活顺序。
+    // When real lacks credentials, only the task's configured procedure qualifies as a fallback. Ignore
+    // caller script overrides.
     if (config.task?.script) {
       return buildOffline(
         `${apiKeyEnv} 未设置，降级为离线脚本决策器（${basename(config.task.script)}）`,
@@ -221,7 +222,7 @@ export function selectDecider(
   );
 }
 
-/** 每步打印的那一句：一眼看出这一步是谁在主事，换了脑袋要说得出来。 */
+/** Format the active decider identity for each step. */
 export function deciderLabel(selection: DeciderSelection): string {
   return selection.kind === "gateway" ? `real:${selection.modelId}` : `mock:${selection.script ?? "inline"}`;
 }

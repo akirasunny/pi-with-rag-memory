@@ -1,7 +1,5 @@
-# 离线决策脚本：契约回喂演示。
-# 前两步故意发出"合法但不中用"的参数——schema 全过、沙箱也放行，只是这次调用注定办不成事；
-# 后两步按错误文案改对。跑这条脚本要看的不是工具能不能用，而是被拒之后模型拿到的那句话
-# 有没有足够信息让它下一步改对。
+# Offline contract-feedback demo. The first calls pass schema and sandbox checks but contain an unusable
+# glob and regex. Subsequent steps use the rejection messages to correct the arguments.
 steps:
   - text: "先把仓库里的 TypeScript 文件清点一遍。"
     tool_calls:

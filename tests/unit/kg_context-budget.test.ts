@@ -13,7 +13,7 @@ import { createWorkspaceHarness, type WorkspaceHarness } from "./helpers/workspa
 
 const rules = { ...DEFAULT_CONTEXT_RULES, keepRecentTurns: 2 };
 
-/** 一步 = 一条 assistant（带 toolCall）+ 紧跟其后的 toolResult。 */
+/** A step pairs an assistant tool call with its following toolResult. */
 function step(index: number, body: string): RenderableMessage[] {
   return [
     {
@@ -49,22 +49,22 @@ function auditOutputs(harness: WorkspaceHarness, traceId: string): any[] {
     .map((row) => JSON.parse(String(row.output_json)));
 }
 
-describe("渲染：旧步骤压成一行，最近几步逐字保留", () => {
-  it("五步对话在窗口=2 时只留两步逐字，前三步各压成一行", () => {
+describe("Context rendering and retention of recent steps", () => {
+  it("summarizes three of five steps with a two-step window", () => {
     const rendered = renderContext(conversation(5, 40), rules);
     const roles = rendered.messages.map((message) => message.role);
 
     expect(rendered.stats.applied).toBe(true);
     expect(rendered.stats.steps_total).toBe(5);
     expect(rendered.stats.steps_summarized).toBe(3);
-    // system + user + 一条摘要消息 + 最近两步（每步 assistant/toolResult 各一条）
+    // System, user, one summary, then the assistant and toolResult for each of the two recent steps.
     expect(roles).toEqual(["system", "user", "user", "assistant", "toolResult", "assistant", "toolResult"]);
     const summary = String(rendered.messages[2].content);
     expect(summary.split("\n").filter((line) => line.trim().startsWith("第"))).toHaveLength(3);
     expect(rendered.stats.chars_after).toBeLessThan(rendered.stats.chars_before);
   });
 
-  it("摘要一行里带着重发需要的东西：工具名、参数、结果码、行数与字符数", () => {
+  it("Include tool name, arguments, result code, line count, and character count for replay.", () => {
     const line = summarizeStep(3, step(3, "1| a\n2| b\n3| c"));
 
     expect(line).toBe("第3步 read_file(path=src/f3.ts) → OK · 3 行 / 14 字符 · 该步共 4 行已从上下文移出");
@@ -73,7 +73,7 @@ describe("渲染：旧步骤压成一行，最近几步逐字保留", () => {
     expect(summary).toContain("不要凭摘要描述实现细节下结论");
   });
 
-  it("系统提示词与用户目标永远逐字，不参与压缩", () => {
+  it("preserves the system prompt and user goal verbatim", () => {
     const source = conversation(6, 40);
     const rendered = renderContext(source, rules);
 
@@ -82,7 +82,7 @@ describe("渲染：旧步骤压成一行，最近几步逐字保留", () => {
     expect(String(rendered.messages[2].content)).not.toContain("规则全文在此");
   });
 
-  it("步数没超窗口就一个字节都不动：返回的还是原来那份消息数组", () => {
+  it("returns the original message array when all steps fit", () => {
     const source = conversation(2, 40);
     const rendered = renderContext(source, rules);
 
@@ -92,8 +92,8 @@ describe("渲染：旧步骤压成一行，最近几步逐字保留", () => {
     expect(rendered.stats.chars_after).toBe(rendered.stats.chars_before);
   });
 
-  it("摘要不比原文短就不压：逐字保留优先", () => {
-    // 每一步只读三行，摘要行本身就有这么长，压了反而更长——这时保留原文。
+  it("keeps the original text when a summary would be longer", () => {
+    // Each read returns only three lines. Summarizing such short steps would increase their size.
     const source = conversation(5, 3);
     const rendered = renderContext(source, rules);
 
@@ -102,21 +102,20 @@ describe("渲染：旧步骤压成一行，最近几步逐字保留", () => {
     expect(rendered.stats.steps_summarized).toBe(0);
   });
 
-  it("同一份输入两次渲染逐字相同：这是不用 pi compaction 的理由", () => {
+  it("renders identical output for identical input", () => {
     const first = renderContext(conversation(6, 40), rules);
     const second = renderContext(conversation(6, 40), rules);
 
-    // compact() 要调一次模型生成摘要，文字每次都不同，离线跑根本没有可用的摘要模型；
-    // 这里的哈希可以直接当断言用，课后复现对得上。
+    // Model-generated compaction needs a live model and may vary across runs. Deterministic rendering
+    // supports hash assertions offline.
     expect(first.stats.rendered_hash).toBe(second.stats.rendered_hash);
     expect(first.messages).toEqual(second.messages);
   });
 
-  it("压缩真的发生时，token 统计必须跟着降：不拿 provider 回报的 usage 当尺子", () => {
-    // pi 的 estimateContextTokens 一旦发现 assistant 消息带着 usage，就直接把那个 usage 当上下文体量返回。
-    // 真实 Loop 里每条 assistant 消息都有 usage（faux provider 也报 token 数），压缩前后取的是同一条，
-    // 数字恒等——那次实跑就打印出 tokens_before 1957 / tokens_after 1957，而字符数明明少了 445。
-    // 所以渲染统计改用 estimateTokens 逐条量字符。这条 AC 钉住这个选择。
+  it("reports lower token estimates after compression even with provider usage available", () => {
+    // pi's estimateContextTokens reuses assistant usage. One run reported 1957 tokens before and after
+    // compression despite saving 445 characters. Measuring each message with estimateTokens captures that
+    // change even for the faux provider.
     const messages = conversation(6, 40).map((message) =>
       message.role === "assistant"
         ? { ...message, usage: { input: 50_000, output: 50_000, cacheRead: 0, cacheWrite: 0, totalTokens: 100_000 } }
@@ -129,8 +128,8 @@ describe("渲染：旧步骤压成一行，最近几步逐字保留", () => {
   });
 });
 
-describe("审计入库：按行截断，留全量行数与整份哈希", () => {
-  it("截断只发生在行与行之间，并且留下能与全文对账的哈希", () => {
+describe("Audit truncation, full line counts, and content hashes", () => {
+  it("truncates on line boundaries and retains a hash of the full text", () => {
     const text = Array.from({ length: 60 }, (_, index) => `line-${index + 1}`).join("\n");
     const clip = clipForAudit(text, rules);
 
@@ -142,14 +141,14 @@ describe("审计入库：按行截断，留全量行数与整份哈希", () => {
     expect(clip.full_sha256).toBe(createHash("sha256").update(text).digest("hex"));
   });
 
-  it("40 行上限之内原样入库，不做多余改写", () => {
+  it("preserves output within the 40-line limit", () => {
     const text = Array.from({ length: 5 }, (_, index) => `line-${index + 1}`).join("\n");
     const clip = clipForAudit(text, rules);
 
     expect(clip).toMatchObject({ truncated: false, text, kept_lines: 5, total_lines: 5 });
   });
 
-  it("工具给模型的是全文，进数据库的是截断后的那一份", async () => {
+  it("gives the model the full result and stores the clipped audit preview", async () => {
     const harness = createWorkspaceHarness();
     harness.write("src/big.ts", Array.from({ length: 60 }, (_, index) => `export const v${index} = ${index};`).join("\n"));
     const traceId = "trace-context-audit";
@@ -165,8 +164,8 @@ describe("审计入库：按行截断，留全量行数与整份哈希", () => {
   });
 });
 
-describe("Loop 入口：每次请求模型前渲染一次，统计写进 Trace", () => {
-  it("四步脚本在窗口=1 时从第三步起就带着摘要走，trace 里数得出渲染次数", async () => {
+describe("Agent loop context rendering and traces", () => {
+  it("traces each render and starts summarizing on step three with a one-step window", async () => {
     const harness = createWorkspaceHarness({ keepRecentTurns: 1 });
     for (const name of ["a", "b", "c"]) {
       harness.write(`src/${name}.ts`, Array.from({ length: 50 }, (_, index) => `export const x${index} = 1;`).join("\n"));
@@ -186,7 +185,7 @@ describe("Loop 入口：每次请求模型前渲染一次，统计写进 Trace",
       script,
     });
 
-    // 每一次请求模型前渲染一次：脚本共四步，前三步各自要到工具、第四步收尾。
+    // Expect one render per request. The four-step script requests tools three times and then finishes.
     const view = result.context;
     expect(view.renders).toBe(4);
     expect(view.rules.keepRecentTurns).toBe(1);

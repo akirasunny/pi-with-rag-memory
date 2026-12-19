@@ -1,4 +1,4 @@
-"""同一代混合语料上的中英文治理查询与跨语言证据验收。"""
+"""Verify governed English and Chinese queries and cross-language evidence on the same index generation."""
 import argparse
 import json
 import os
