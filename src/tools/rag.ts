@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { Check } from "typebox/value";
 import { Type } from "typebox";
 import type { RagConfig } from "../config.js";
 import type { ManagedTool } from "../domain.js";
@@ -7,21 +8,16 @@ import type { Sandbox } from "../sandbox.js";
 import { integer, optionalText, text } from "./args.js";
 
 /** query.py --json 的输出契约（见 4-6/rag/query.py）。 */
-interface RagPayload {
-  question?: string;
-  mode?: string;
-  top_k?: number;
-  answer?: string | null;
-  llm_error?: string | null;
-  error?: string;
-  citations?: Array<{
-    index?: number;
-    file?: string;
-    heading?: string;
-    score?: number;
-    snippet?: string;
-  }>;
-}
+const nonBlank = Type.String({ pattern: "\\S" });
+const responseSchema = Type.Object({
+  question: nonBlank, mode: nonBlank, top_k: Type.Integer(),
+  answer: Type.Union([nonBlank, Type.Null()]),
+  llm_error: Type.Union([nonBlank, Type.Null()]),
+  citations: Type.Array(Type.Object({
+    index: Type.Integer({ minimum: 1 }), file: nonBlank, heading: nonBlank,
+    score: Type.Number(), snippet: nonBlank,
+  }), { minItems: 1 }),
+});
 
 /**
  * 外部 RAG 查询工具。它和十件仓库工具一样注册进 ToolRegistry、过 PolicyEngine 与 ToolRuntime：
@@ -58,7 +54,7 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
             }),
           ),
           top_k: Type.Optional(
-            Type.Number({
+            Type.Integer({
               description: `最终返回的证据条数，默认 ${rag.defaultTopK}，上限 20`,
               minimum: 1,
               maximum: 20,
@@ -76,6 +72,7 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
         },
         { additionalProperties: false },
       ),
+      strictArguments: true,
       risk: "read",
       permissions: ["rag:read"],
       requiresConfirmation: false,
@@ -113,55 +110,36 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
         throw new ToolRuntimeError("RAG_TIMEOUT", `RAG 查询超过 ${rag.timeoutMs}ms 被终止`);
       }
 
-      const stdout = result.stdout.trim();
-      let payload: RagPayload;
+      let payload: unknown;
+      const detail = result.stderr.trim().slice(-1200);
       try {
-        payload = JSON.parse(stdout) as RagPayload;
+        payload = JSON.parse(result.stdout);
       } catch {
-        const detail = (result.stderr || stdout || "(无输出)").slice(-1_200);
-        throw new ToolRuntimeError(
-          "RAG_BAD_OUTPUT",
-          `query.py 未输出可解析的 JSON（退出码 ${result.exit_code ?? "无"}）。末尾输出：\n${detail}`,
-        );
+        throw new ToolRuntimeError(result.exit_code === 0 ? "RAG_BAD_OUTPUT" : "RAG_BACKEND_FAILED",
+          `query.py 未返回 JSON（退出码 ${result.exit_code}）：${detail || result.stdout.slice(-200)}`);
       }
-
-      return formatRag(question, payload, result);
+      const error = payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
+      if (result.exit_code !== 0 || error !== undefined) {
+        throw new ToolRuntimeError("RAG_BACKEND_FAILED", `query.py 失败：${String(error ?? detail).slice(-1200)}`);
+      }
+      if (!Check(responseSchema, payload) || payload.question !== question || payload.mode !== (mode ?? "hybrid")
+          || payload.top_k !== topK || payload.citations.length > topK) {
+        throw new ToolRuntimeError("RAG_BAD_OUTPUT", `query.py 返回字段与请求不符：${detail}`);
+      }
+      const { answer, llm_error: llmError, citations } = payload;
+      const ids = new Set(citations.map(item => item.index));
+      const refs = new Set(Array.from((answer ?? "").matchAll(/\[(\d+)\]/g), match => Number(match[1])));
+      if (ids.size !== citations.length || citations.some(item => item.index > topK) ||
+          (answer !== null && (args.no_llm === true || llmError !== null || refs.size !== ids.size || [...refs].some(id => !ids.has(id)))) ||
+          (answer === null && !llmError && args.no_llm !== true)) {
+        throw new ToolRuntimeError("RAG_BAD_OUTPUT", "回答、生成状态或引用编号不一致");
+      }
+      return [
+        `RAG 查询：${question}（模式 ${payload.mode} · top_k ${topK} · ${citations.length} 条证据 · ${result.duration_ms}ms）`,
+        "【回答】", answer ?? (llmError ? `未生成：${llmError}` : "只召回证据，未调模型"),
+        "【引用来源追溯】",
+        ...citations.map(item => `[${item.index}] ${item.file} § ${item.heading} (score ${item.score.toFixed(4)})\n    ${item.snippet}`),
+      ].join("\n");
     },
   };
-}
-
-/** 把 JSON 结果编排成给模型读的文本：答案在前，引用来源追溯逐条编号对齐。 */
-function formatRag(question: string, payload: RagPayload, result: { exit_code: number | null; duration_ms: number }): string {
-  const citations = payload.citations ?? [];
-  if (payload.error && citations.length === 0) {
-    return `RAG 查询「${question}」没有结果：${payload.error}`;
-  }
-
-  const header =
-    `RAG 查询：${payload.question ?? question}` +
-    `（模式 ${payload.mode ?? "?"} · top_k ${payload.top_k ?? "?"} · ${citations.length} 条证据 · ${result.duration_ms}ms）`;
-
-  const answerBlock =
-    payload.answer != null
-      ? `【回答】\n${payload.answer.trim()}`
-      : `【回答】\n（未生成${payload.llm_error ? `：LLM 调用失败 ${payload.llm_error}` : "——只召回证据，未调模型"}）`;
-
-  const citationLines: string[] = [];
-  citations.forEach((item, i) => {
-    const index = item.index ?? i + 1;
-    const heading = item.heading ? ` § ${item.heading}` : "";
-    const score = typeof item.score === "number" ? `  (score ${item.score.toFixed(4)})` : "";
-    citationLines.push(`[${index}] ${item.file ?? "?"}${heading}${score}`);
-    const snippet = (item.snippet ?? "").trim().replace(/\s+/g, " ");
-    if (snippet) citationLines.push(`     ${snippet.slice(0, 240)}${snippet.length > 240 ? "…" : ""}`);
-  });
-
-  return [
-    header,
-    "",
-    answerBlock,
-    "",
-    "【引用来源追溯】（编号与回答中的 [n] 一一对应）",
-    ...(citationLines.length > 0 ? citationLines : ["（无引用来源）"]),
-  ].join("\n");
 }

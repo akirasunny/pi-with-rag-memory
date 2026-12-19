@@ -127,9 +127,9 @@ python3 -m venv .venv
 
 | Command | Coverage | Last verified result |
 |---|---|---|
-| `npm test` | Agent loop, contracts, policies, approvals, sandbox, memory, task routing, and evaluation | 138 passed |
+| `npm test` | Agent loop, contracts, policies, approvals, sandbox, memory, task routing, and evaluation | 144 passed |
 | `npm run check` | TypeScript static checking | Passed |
-| `PYTHONPATH=rag rag/.venv/bin/python -m unittest discover -s rag/tests` | Paired-index reload and rollback, filter ordering, and citation support | 3 passed |
+| `PYTHONPATH=rag rag/.venv/bin/python -m unittest discover -s rag/tests` | Paired-index reload and rollback, filter ordering, and citation support | 4 passed |
 | `.venv/bin/python -m pytest -q hitl` | Approval graph and HTTP service | 25 passed, one dependency deprecation warning |
 
 The full Node suite uses a loopback server and expects the bug-fix fixture at `../samples/2_bug_fix/demo-app`. If the fixture is supplied under `fixtures/2_bug_fix`, link that directory at `../samples/2_bug_fix`. For a compiled TypeScript build, run `npm run build`.

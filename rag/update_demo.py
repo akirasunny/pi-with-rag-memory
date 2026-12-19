@@ -69,14 +69,23 @@ def run(root, name, *args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--html", type=Path)
+    parser.add_argument("--evidence-dir", type=Path, help="保存同一次运行的建库和基线对比证据")
     args = parser.parse_args()
+    if args.evidence_dir:
+        args.evidence_dir = args.evidence_dir.resolve()
+        args.evidence_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="rag-ttl-update-") as tmp:
         root = Path(tmp)
         corpus, store = root / "corpus", root / "storage"
         shutil.copytree(DEFAULT_CORPUS, corpus)
-        run(root, "ingest.py", "--corpus", corpus, "--store", store)
+        build_output = run(root, "ingest.py", "--corpus", corpus, "--store", store)
+        compare_args = []
+        if args.evidence_dir:
+            receipt = "$ python rag/ingest.py --corpus " + str(corpus) + " --store " + str(store)
+            (args.evidence_dir / "01.html").write_text('<meta charset="utf-8"><style>body{margin:40px;font:20px system-ui}pre{font:18px/1.45 monospace;white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Index construction</h1><pre>' + escape(receipt + "\n" + build_output) + '</pre>')
+            compare_args = ["--html", args.evidence_dir / "02.html"]
         before, old_hashes, _, old_nodes = snapshot(store)
-        baseline = json.loads(run(root, "compare.py", "--store", store))
+        baseline = json.loads(run(root, "compare.py", "--store", store, *compare_args))
         assert baseline["minutes"] == 30 and baseline["generation"] == before["generation"]
         revision, archived = revise(corpus, root / "archive")
         run(root, "ingest.py", "--corpus", corpus, "--store", store, "--overwrite")

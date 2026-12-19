@@ -21,6 +21,7 @@ export interface ToolMetadata {
   description: string;
   version: string;
   parameters: TSchema;
+  strictArguments?: boolean;
   risk: RiskLevel;
   permissions: string[];
   requiresConfirmation: boolean;

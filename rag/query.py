@@ -117,13 +117,16 @@ def main() -> None:
                 from rag.llm import ask, build_llm
 
                 answer = ask(build_llm(), prompt)
+            except Exception as exc:  # 保留召回结果，并避免把供应商的原始响应写入审计。
+                payload["llm_error"] = f"Generation provider unavailable ({type(exc).__name__})"
+            else:
                 refs = {int(i) for i in re.findall(r"\[(\d+)\]", answer)}
                 if not refs or not refs.issubset(range(1, len(hits) + 1)):
-                    raise ValueError("Answer has missing or out-of-range citations")
+                    payload["error"] = "Answer has missing or out-of-range citations"
+                    print(json.dumps(payload, ensure_ascii=False))
+                    sys.exit(1)
                 payload["citations"] = [item for item in payload["retrieved"] if item["index"] in refs]
                 payload["answer"] = answer
-            except Exception as exc:  # LLM 失败不影响引用追溯
-                payload["llm_error"] = repr(exc)
         print(json.dumps(payload, ensure_ascii=False))
         return
 

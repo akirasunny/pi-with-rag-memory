@@ -1,6 +1,6 @@
 {
   "question": "What is the validity period of a login session in minutes?",
-  "generation": "7ab64cbac6624904808a094ae9087154",
+  "generation": "eee9de668e1f44e8afd5bfe443d5d13b",
   "model": "MiniMax-M4",
   "rankings": {
     "Vector": [

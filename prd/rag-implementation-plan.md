@@ -64,6 +64,14 @@ Exercise `rag_query` through the public CLI and ToolRuntime. Verify actual hybri
 
 Ship runnable code, dependency and reproduction commands, corpus inputs, and the three screenshots from the same recorded before/after workflow. Run Python retrieval tests, `npm run check`, `npm test`, and the existing approval-service tests. Record generation IDs, model names, ranked results and actual validator/test outcomes. Verify the submission with a clean build, a disk reload, the two live cited answers, and successful agent invocation.
 
+### Phase 5 results
+
+The [submission package](../demos/rag/README.md) now contains three screenshots from the same clean build and update workflow. It supersedes the independently captured screenshots from Phases 2–4. BGE-small-zh-v1.5 generated 512-dimensional vectors. MiniMax-M4 cited the login constant in both generations: `eee9de668e1f44e8afd5bfe443d5d13b` returned 30 minutes; `16ece9c284d64015b5cb406af0fd94db` returned 20. The JSON reports retain the ranked results and stale-fingerprint checks.
+
+Separately, governed CLI trace `454ceca3-cf79-4d08-af23-6c6e905b88b6` returned a live hybrid answer citing the implementation. Trace `385331ef-e9f2-4905-bc67-c801663bb2b4` returned three BM25 sources in retrieval-only mode. Before/after file inventories and SHA-256 digests matched for all 33 files in the working corpus and index store.
+
+The integrated suite passed 144 TypeScript tests, four Python RAG tests, 25 approval-service tests, and the TypeScript static check. The real missing-index process exited 1, the short-deadline CLI invocation reported `RAG_TIMEOUT`, and role, invalid-payload, and unavailable-provider regressions passed.
+
 ## Phase 6 — Verify English and Chinese compatibility
 
 Use a mixed English and Chinese corpus and a multilingual embedding model selected through configuration. Exercise English word tokenization and Chinese segmentation in BM25, including mixed-language identifiers such as `SESSION_TTL_SECONDS`. Keep original source text and headings in citations. Generate the answer in the language of the question.
