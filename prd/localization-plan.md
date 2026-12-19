@@ -1,0 +1,56 @@
+# English localization plan
+
+Make the repository readable and operable in English while preserving existing Chinese task inputs, project memory, and retrieval coverage. Classify each string by who consumes it. For example, a comment in `src/tools/` is maintainer prose, a description beside it helps pi choose a tool, and a comment in `rag/corpus/app/` is searchable evidence.
+
+## Phase 0 — Establish the baseline
+
+- Inventory tracked text with `git grep -nI -E '[一-鿿]'` in a UTF-8 locale, or use `rg -n '\p{Han}'` for broader Han coverage. Inspect the corpus PDF and demo screenshots separately. Tag mixed files at the string level as prose, runtime text, model instructions, test or retrieval inputs, or machine contracts.
+- From the checkout root, run the regression commands below before implementation. Record any existing failures and the environment needed to reproduce them. For retrieval, record the corpus revision, embedding model, tokenizer, generation, query, filters, and top five sources per mode before changing inputs.
+- Use the root README’s English terminology for workspace, approval, concept, evidence, and index generation. Record intentional Chinese examples so a residual scan can distinguish reviewed material from missed copy.
+
+| Command | Purpose |
+|---|---|
+| `npm test` | Agent loop, prompts, tools, task routing, approvals, memory, and evaluation. Approval tests need loopback access. |
+| `npm run check` | TypeScript static check. The root package defines no separate lint script. |
+| `.venv/bin/python -m pytest -q hitl` | Approval graph and HTTP service |
+| `PYTHONPATH=rag rag/.venv/bin/python -m unittest discover -s rag/tests` | Retrieval, generation, query contracts, and bilingual tokenization |
+
+## Phase 1 — Translate maintainer prose
+
+Translate comments in TypeScript, Python, and YAML, the package description, and remaining explanatory prose in guides such as `demos/rag/README.md`. The root README and `rag/README.md` are already English. Preserve working commands, example queries, quoted output, links, and literals. Review the fixture app README, corpus comments, and expected Markdown deliverables with their fixtures in Phase 4.
+
+**Acceptance.** Review the diff for prose-only changes and check that examples still reference the same files and commands. Keep generated reports and screenshots as historical evidence.
+
+## Phase 2 — Localize operator messages and task routing
+
+Translate CLI help, approval messages, validation explanations, and report headings in their producers, including `src/cli.ts`, `src/runtime.ts`, `hitl/`, and `src/eval.ts`. For a message such as `TASK_TYPE_UNKNOWN`, edit only the explanation. Trace readers of each changed message, including substring checks in tests and text returned to the agent. Put instructions the agent acts on through Phase 3.
+
+Add English aliases alongside the Chinese `match` values in `config/tasks.yaml`. The router in `src/tasks.ts` uses the first matching task and literal substrings. Check representative English and Chinese goals, overlapping keywords, unmatched goals, and explicit task selection.
+
+**Acceptance.** Run the Phase 0 regression commands after code edits. Verify both languages route to the intended task ID and inherit the same workspace, write boundaries, and approval policy. Update wording assertions individually and retain assertions on codes, decisions, and structured output.
+
+## Phase 3 — Translate prompts and verify agent behavior
+
+Translate the system template in `config/prompts.yaml`, task briefs and display names, tool and argument descriptions in `src/tools/`, and model-facing text assembled in `src/pi/`, `src/context-budget.ts`, and `src/memory.ts`. Inspect RAG answer instructions in `rag/rag/answer.py` and the provider messages in `rag/rag/llm.py`. Preserve template variables, tool names, payload shapes, approval instructions, and rules for source citations and answer language. Check markers shared by a prompt and its producer, such as the prefix on a compressed tool result.
+
+**Acceptance.** Rerun the Phase 0 commands. Review literal expectations in `kg_prompt.test.ts` against the English requirements and verify the content hash against the rendered prompt. Exercise the scripted loop for contract-error recovery, context compression, and approval stops. Verify memory recall by ID and approved writes using a disposable bundle. Scripted decisions replay predetermined calls, so also compare the original and English prompts with the same live model, workspace, and goal before accepting the translation. Compare tool choice, arguments, approval boundaries, and evidence in the final answer. Record live coverage as pending if credentials are unavailable.
+
+## Phase 4 — Evaluate retrieval, memory content, and fixtures separately
+
+1. Preserve the Chinese corpus, queries, and expected outputs as controls. Pair English questions with the same intent, expected source, and policy duration. If English documents are needed, add parallel sources in an experimental corpus. Include code, CSV, HTML, PDF, and dated history when checking which source supports the current policy.
+2. Use a temporary store and pin the embedding model, chunking, tokenizer, filters, and top-k across each comparison. Change queries first against a fixed index. For document changes, rebuild the paired vector and BM25 indexes in the experimental store. Evaluate a model change separately. The default model is `BAAI/bge-small-zh-v1.5`; the bilingual demo uses multilingual MiniLM.
+3. Compare vector, BM25, and hybrid top-five results with generation disabled first. Record the rank of the first authoritative source and whether it appears in the top five for each query. Investigate lost baseline hits by language and mode. Then run the bilingual acceptance command below with provider access. Require correct cited answers for both languages, including opposite-language-only sources, before and after the policy changes from 30 to 20 minutes.
+4. Review `fixtures/2_bug_fix/`, `config/scripts/`, `demos/reference/`, and test inputs case by case. Keep Chinese tokenizer terms, search needles, patch context, and expected evidence together. Add an English case where it demonstrates new coverage. Run `npm run cli -- eval --case fix_tests` and check the deliverable and test outcome. Treat `memory/okf/` as persisted project data. Use a copy to check existing Chinese concept IDs, keyword recall, digest rendering, and read/update behavior across runs.
+
+```bash
+RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
+  rag/.venv/bin/python rag/bilingual_demo.py --output /tmp/rag-bilingual.json
+```
+
+**Acceptance.** Retain the original corpus and active store until the comparison passes. Report baseline and candidate ranks side by side, confirm original-language citations support the answers, and rerun the regression commands. Regenerate only demo artifacts intended to document the newly verified behavior.
+
+## Phase 5 — Review compatibility separately
+
+Keep error codes, configuration keys, and tool identifiers stable throughout Phases 1–4. This includes names such as `MEMORY_NOT_FOUND`, `memory.enabled`, and `rag_query`, plus their references in scripts, tests, and prompts. Any proposed rename requires a separate compatibility decision covering consumers, aliases, stored data, and migration tests.
+
+Close the localization review with a residual Han scan. Account for remaining strings by purpose, including bilingual inputs, historical reports, and original source quotations. Record the regression results and any unverified live scenarios alongside the review.
