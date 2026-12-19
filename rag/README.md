@@ -52,3 +52,18 @@ With the embedding weights cached and the live MiniMax provider configured, this
 The report includes both live answers, all three rankings for each generation, revised and archived source paths, and superseded fingerprints checked against the persisted vector and BM25 nodes. The default store and the original corpus remain available for reproducing the baseline.
 
 [Updated answer screenshot](../demos/rag/03-policy-update.png) · [Recorded update report](../demos/rag/03-policy-update.json)
+
+### English and Chinese retrieval
+
+Use `RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` for a mixed-language index. Use the same model and store during ingestion and querying. `RAG_STORE_DIR` selects the published store for both Python and the agent's `rag_query` subprocess. Give it an absolute path when the agent workspace and shell working directory differ. BM25 indexes Chinese terms with jieba and English words case-insensitively. It also indexes identifiers such as `SESSION_TTL_SECONDS` both whole and by component. Rebuild to use the new tokenizer; existing indexes retain their original query tokenization.
+
+The bilingual acceptance runner takes the Chinese login policy and an English policy fixture, publishes a 30-minute generation, then revises both sources to 20 minutes. At each stage it queries in both languages against all sources and repeats with only opposite-language sources eligible. Each answer goes through the governed CLI. The report includes three top-five rankings per language, model names, generation IDs, trace IDs, answers, and original-language citations.
+
+```bash
+RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
+  rag/.venv/bin/python rag/bilingual_demo.py --output /tmp/rag-bilingual.json
+```
+
+This uses a temporary index and calls the configured answer provider eight times. Initial use can download the multilingual embedding model; when its weights are cached, set `HF_HUB_OFFLINE=1`.
+
+[Recorded bilingual rankings, answers, and source citations](../demos/rag/bilingual/results.json)

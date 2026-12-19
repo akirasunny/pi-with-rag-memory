@@ -7,6 +7,7 @@ BM25 索引在入库时和向量库一起落盘（保存节点及已拟合的索
 from __future__ import annotations
 
 import pickle
+import re
 from pathlib import Path
 from typing import Iterable, List, Sequence
 
@@ -22,7 +23,15 @@ jieba.setLogLevel(60)
 
 def tokenize(text: str) -> List[str]:
     """中文用 jieba 切，英文和代码符号按原样保留。"""
-    return [t for t in jieba.lcut(text.lower()) if t.strip()]
+    tokens = []
+    for part in re.split(r"([a-z0-9]+(?:_[a-z0-9]+)*)", text.lower()):
+        if part.isascii() and part and part[0].isalnum():
+            tokens.append(part)
+            if "_" in part:
+                tokens.extend(part.split("_"))
+        else:
+            tokens.extend(t for t in jieba.lcut(part) if t.isalnum())
+    return tokens
 
 
 # ---------------------------------------------------------------- BM25
@@ -31,11 +40,16 @@ class BM25Retriever:
     """关键词检索：不依赖向量，符号名和命令能精确命中。"""
 
     def __init__(self, nodes: Sequence[TextNode]):
+        self.tokenizer_version = 2
         self.nodes = list(nodes)
         self.bm25 = BM25Okapi([tokenize(n.text) for n in self.nodes])
 
     def retrieve(self, query: str, top_k: int = 5, doc_type: str | None = None) -> List[NodeWithScore]:
-        scores = self.bm25.get_scores(tokenize(query))
+        # 旧索引使用原来的分词方式查询；重建时才切换版本。
+        terms = tokenize(query) if getattr(self, "tokenizer_version", 1) == 2 else [
+            t for t in jieba.lcut(query.lower()) if t.strip()
+        ]
+        scores = self.bm25.get_scores(terms)
         eligible = (i for i, node in enumerate(self.nodes) if not doc_type or node.metadata.get("doc_type") == doc_type)
         order = sorted(eligible, key=lambda i: scores[i], reverse=True)[:top_k]
         return [NodeWithScore(node=self.nodes[i], score=float(scores[i])) for i in order]

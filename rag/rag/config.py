@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]  # 4-6/rag
 DEFAULT_CORPUS = ROOT / "corpus"
 
 # 持久化目录：vector_store.json + bm25_nodes.pkl
-DEFAULT_STORE = ROOT / "storage"
+DEFAULT_STORE = Path(os.environ.get("RAG_STORE_DIR", ROOT / "storage")).resolve()
 
 # BGE 中文检索模型（查询侧指令前缀由 fastembed 自动处理）
 EMBED_MODEL = os.environ.get("RAG_EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
