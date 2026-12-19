@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -43,17 +44,13 @@ def retrieve(index, bm25: BM25Retriever, args):
         return index.as_retriever(similarity_top_k=args.top_k,
                                   filters=filters).retrieve(args.question)
     if args.mode == "bm25":
-        hits = bm25.retrieve(args.question, args.top_k)
-        if filters:
-            wanted = args.doc_type
-            hits = [h for h in hits if h.node.metadata.get("doc_type") == wanted]
-        return hits
+        return bm25.retrieve(args.question, args.top_k, args.doc_type)
     weights = None
     if args.weights:
         weights = [float(x) for x in args.weights.split(",")]
     return hybrid_retrieve(index, bm25, args.question, top_k=args.top_k,
                            candidate_k=args.candidate_k, weights=weights,
-                           filters=filters)
+                           filters=filters, doc_type=args.doc_type)
 
 
 def main() -> None:
@@ -113,12 +110,18 @@ def main() -> None:
                 for i, hit in enumerate(hits, 1)
             ],
         }
+        payload["retrieved"] = payload["citations"]
         if not args.no_llm:
             prompt = build_prompt(args.question, assemble(hits))
             try:
                 from rag.llm import ask, build_llm
 
-                payload["answer"] = ask(build_llm(), prompt)
+                answer = ask(build_llm(), prompt)
+                refs = {int(i) for i in re.findall(r"\[(\d+)\]", answer)}
+                if not refs or not refs.issubset(range(1, len(hits) + 1)):
+                    raise ValueError("Answer has missing or out-of-range citations")
+                payload["citations"] = [item for item in payload["retrieved"] if item["index"] in refs]
+                payload["answer"] = answer
             except Exception as exc:  # LLM 失败不影响引用追溯
                 payload["llm_error"] = repr(exc)
         print(json.dumps(payload, ensure_ascii=False))

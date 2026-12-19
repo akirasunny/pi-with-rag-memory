@@ -34,9 +34,10 @@ class BM25Retriever:
         self.nodes = list(nodes)
         self.bm25 = BM25Okapi([tokenize(n.text) for n in self.nodes])
 
-    def retrieve(self, query: str, top_k: int = 5) -> List[NodeWithScore]:
+    def retrieve(self, query: str, top_k: int = 5, doc_type: str | None = None) -> List[NodeWithScore]:
         scores = self.bm25.get_scores(tokenize(query))
-        order = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:top_k]
+        eligible = (i for i, node in enumerate(self.nodes) if not doc_type or node.metadata.get("doc_type") == doc_type)
+        order = sorted(eligible, key=lambda i: scores[i], reverse=True)[:top_k]
         return [NodeWithScore(node=self.nodes[i], score=float(scores[i])) for i in order]
 
 
@@ -77,9 +78,9 @@ def rrf_fuse(result_lists: Iterable[Sequence[NodeWithScore]], top_k: int = 5,
 
 def hybrid_retrieve(index, bm25: BM25Retriever, query: str, top_k: int = 5,
                     candidate_k: int = 20, weights: Sequence[float] | None = None,
-                    filters: MetadataFilters | None = None) -> List[NodeWithScore]:
+                    filters: MetadataFilters | None = None, doc_type: str | None = None) -> List[NodeWithScore]:
     """BGE + BM25 各召回 candidate_k 条，RRF 融合后取 top_k。"""
     vector_hits = index.as_retriever(
         similarity_top_k=candidate_k, filters=filters).retrieve(query)
-    bm25_hits = bm25.retrieve(query, candidate_k)
+    bm25_hits = bm25.retrieve(query, candidate_k, doc_type)
     return rrf_fuse([vector_hits, bm25_hits], top_k=top_k, weights=weights)

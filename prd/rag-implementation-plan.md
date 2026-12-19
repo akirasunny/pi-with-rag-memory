@@ -42,6 +42,10 @@ Generate one live answer from numbered hybrid evidence. Keep the five retrieved 
 
 **Screenshot 2:** show the exact question, three ranked lists, model answer, and readable source citations in a single comparison view.
 
+### Phase 3 results
+
+The [recorded comparison](../demos/rag/02-retrieval-comparison.json) used generation `7ab64cbac6624904808a094ae9087154` and the unmodified English question. Vector retrieval ranked a session-rules chunk first. BM25 ranked the configuration override first; it contains relevant keywords but leaves the default value empty. The implementation ranked second for vector and third for BM25, moving to first after rank fusion. MiniMax-M4 answered “The login session is valid for 30 minutes. [1]”. Reference [1] resolves to the login implementation's `SESSION_TTL_SECONDS = 30 * 60`. [Screenshot 2](../demos/rag/02-retrieval-comparison.png) shows all five hits per method and the verified answer.
+
 ## Phase 4 — Demonstrate synchronized replacement
 
 Copy the baseline corpus into a disposable working directory. Change the current login TTL to 20 minutes in the implementation, policy, FAQ, test guide, login row of the CSV, and current cross-references. Inspect the PDF and other formats for current claims too. Preserve unrelated TTLs. Treat dated release notes and history as historical evidence; identify their scope explicitly and exclude superseded statements from current-policy retrieval. Record changed source paths and superseded chunk fingerprints.

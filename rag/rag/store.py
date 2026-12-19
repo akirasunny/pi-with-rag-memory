@@ -138,7 +138,7 @@ def reload_pair(directory: Path, manifest: dict):
     return index, keyword
 
 
-def load_pair(store: Path):
+def active_generation(store: Path):
     pointer = store / "CURRENT"
     if not pointer.is_file():
         raise ValueError("No paired generation; rebuild with ingest.py --overwrite")
@@ -147,7 +147,11 @@ def load_pair(store: Path):
     manifest = json.loads((directory / "manifest.json").read_text())
     if manifest["generation"] != generation:
         raise ValueError("Generation manifest mismatch")
-    return reload_pair(directory, manifest)
+    return directory, manifest
+
+
+def load_pair(store: Path):
+    return reload_pair(*active_generation(store))
 
 
 def publish(nodes, store: Path):

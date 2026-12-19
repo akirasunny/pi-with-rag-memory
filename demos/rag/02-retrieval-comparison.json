@@ -1,0 +1,128 @@
+{
+  "question": "What is the validity period of a login session in minutes?",
+  "generation": "7ab64cbac6624904808a094ae9087154",
+  "model": "MiniMax-M4",
+  "rankings": {
+    "Vector": [
+      {
+        "rank": 1,
+        "file": "docs/session-rules.md",
+        "heading": "登录会话有效期规则 > 续期",
+        "score": 0.56807,
+        "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 30 分钟。"
+      },
+      {
+        "rank": 2,
+        "file": "app/session.py",
+        "heading": "(整文件)",
+        "score": 0.5663,
+        "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 30 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+      },
+      {
+        "rank": 3,
+        "file": "docs/session-rules.md",
+        "heading": "登录会话有效期规则 > 到期边界",
+        "score": 0.56316,
+        "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+      },
+      {
+        "rank": 4,
+        "file": "docs/session-rules.md",
+        "heading": "登录会话有效期规则",
+        "score": 0.55518,
+        "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+      },
+      {
+        "rank": 5,
+        "file": "history/2026-09-12-expiry-bug.md",
+        "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+        "score": 0.55376,
+        "snippet": "## 排查\n\n- 打开 `app/session.py`，发现判断写的是 `now <= expires_at`。\n- 用边界时刻构造请求，`now == expires_at` 返回 True，确认复现。"
+      }
+    ],
+    "BM25": [
+      {
+        "rank": 1,
+        "file": "app/config.py",
+        "heading": "(整文件)",
+        "score": 6.30465,
+        "snippet": "\"\"\"项目配置。\n\n注意：这里的 SESSION_TTL_MINUTES 是运维覆盖用的，默认值为空。\n真正的默认有效期常量在 app/session.py。\n\"\"\"\n\nimport os\n\n# 允许运维通过环境变量覆盖登录会话有效期（分钟）。\nSESSION_TTL_MINUTES = os.environ.get(\"SESSION_TTL_MINUTES\", \"\")"
+      },
+      {
+        "rank": 2,
+        "file": "app/auth.py",
+        "heading": "(整文件)",
+        "score": 4.65616,
+        "snippet": "\"\"\"登录与退出的入口。\n\n本模块负责令牌的生命周期：签发、校验、续期、失效。\n退出登录功能尚未实现，见 logout() 的 TODO。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport hmac\nimport secrets\nimport time\n\nfrom .session import SESSION_TTL_SECONDS, is_session_valid, refresh_expiry\n\n_TOKEN_STORE: dict[str, dict] = {}\n_SECRET = b\"login-demo-"
+      },
+      {
+        "rank": 3,
+        "file": "app/session.py",
+        "heading": "(整文件)",
+        "score": 2.81723,
+        "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 30 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+      },
+      {
+        "rank": 4,
+        "file": "docs/testing-guide.md",
+        "heading": "login_demo 测试指南",
+        "score": 2.62245,
+        "snippet": "# login_demo 测试指南"
+      },
+      {
+        "rank": 5,
+        "file": "docs/session-rules.md",
+        "heading": "登录会话有效期规则",
+        "score": 2.40739,
+        "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+      }
+    ],
+    "RRF": [
+      {
+        "rank": 1,
+        "file": "app/session.py",
+        "heading": "(整文件)",
+        "score": 0.032,
+        "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 30 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+      },
+      {
+        "rank": 2,
+        "file": "docs/session-rules.md",
+        "heading": "登录会话有效期规则",
+        "score": 0.03101,
+        "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+      },
+      {
+        "rank": 3,
+        "file": "web/release-notes-2.4.0.html",
+        "heading": "login_demo v2.4.0 发布说明",
+        "score": 0.02921,
+        "snippet": "# login_demo v2.4.0 发布说明\n\n发布日期：2026-09-20。本次发布调整了登录会话的到期判定。"
+      },
+      {
+        "rank": 4,
+        "file": "history/2026-09-12-expiry-bug.md",
+        "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+        "score": 0.02908,
+        "snippet": "## 排查\n\n- 打开 `app/session.py`，发现判断写的是 `now <= expires_at`。\n- 用边界时刻构造请求，`now == expires_at` 返回 True，确认复现。"
+      },
+      {
+        "rank": 5,
+        "file": "docs/faq.md",
+        "heading": "常见问题（FAQ） > 能否把有效期改长一点",
+        "score": 0.02837,
+        "snippet": "## 能否把有效期改长一点\n\n- 可以，但需要产品确认。修改前先读 `docs/session-rules.md`，不要直接改代码常量。"
+      }
+    ]
+  },
+  "answer": "The login session is valid for 30 minutes. [1]",
+  "minutes": 30,
+  "citations": [
+    {
+      "index": 1,
+      "file": "app/session.py",
+      "heading": "(整文件)",
+      "quote": "SESSION_TTL_SECONDS = 30 * 60  # 登录会话"
+    }
+  ]
+}
