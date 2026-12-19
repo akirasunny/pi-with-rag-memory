@@ -1,5 +1,4 @@
 .DS_Store
-fixtures/
 
 # Node dependencies and TypeScript output
 node_modules/

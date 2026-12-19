@@ -132,4 +132,6 @@ python3 -m venv .venv
 | `PYTHONPATH=rag rag/.venv/bin/python -m unittest discover -s rag/tests` | Paired-index reload and rollback, filter ordering, citation support, and bilingual tokenization | 5 passed |
 | `.venv/bin/python -m pytest -q hitl` | Approval graph and HTTP service | 25 passed, one dependency deprecation warning |
 
-The full Node suite uses a loopback server and expects the bug-fix fixture at `../samples/2_bug_fix/demo-app`. If the fixture is supplied under `fixtures/2_bug_fix`, link that directory at `../samples/2_bug_fix`. For a compiled TypeScript build, run `npm run build`.
+**Evaluation fixture.** The `fix_tests` task and its evaluation regression use the [local bug-fix app](fixtures/2_bug_fix/demo-app). The [task configuration](config/tasks.yaml) resolves its workspace relative to `config/`. Run the full suite with `npm test`, or the individual evaluation with `npm run cli -- eval --case fix_tests`.
+
+The Node approval tests also require loopback access. To compile the TypeScript project, run `npm run build`.

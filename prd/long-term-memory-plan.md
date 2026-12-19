@@ -8,7 +8,7 @@ The [initial prompt](init-prompt-en.md) describes a stateless starting point. Th
 
 Verify that the five memory settings in `config/platform.yaml` map to functional defaults in `src/config.ts`. Check startup with the section omitted, with memory disabled, and with an empty bundle. Run the memory suite against a temporary bundle outside the target workspace. Record the starting file list so the final change report distinguishes existing features from milestone edits.
 
-**Exit evidence.** Record the effective bundle path, enablement, recall limits, and confirmation setting. Record baseline test results. The previous inspection found one evaluation failure due to a missing sibling fixture at `../samples/2_bug_fix/demo-app`. Obtain the expected fixture for the full-suite run and leave sample sources untouched.
+**Exit evidence.** Record the effective bundle path, enablement, recall limits, and confirmation setting. Record baseline test results. The initial evaluation required a separately supplied bug-fix app.
 
 ### Phase 1 results
 
@@ -16,7 +16,7 @@ The clean starting tree was commit `0eb7479b430cb0c3a881054f67649167ad7e2e10` on
 
 The checked-in configuration enables memory at `config/../memory/okf`, outside the configured sample workspace. Recall defaults to 20 concepts and 4,000 characters. Writes require confirmation by default. The platform starts with the memory section omitted (disabled), with an explicit disable overriding a bundle path, and with only an empty bundle configured (enabled). All three cases return a zero-length digest. Each startup test uses a temporary workspace, SQLite database, and separate bundle location.
 
-Verification passed for all 8 memory tests, all 129 TypeScript tests, the TypeScript static check, and all 25 Python approval tests. The full suite used loopback access and a local symlink from `../samples/2_bug_fix` to the supplied `fixtures/2_bug_fix`. The fixture directory is Git-ignored, so another checkout needs to supply that fixture for the evaluation test.
+Verification passed for all 8 memory tests, all 129 TypeScript tests, the TypeScript static check, and all 25 Python approval tests. That run used loopback access and a local symlink to the supplied bug-fix app. The task now opens `fixtures/2_bug_fix/demo-app` directly.
 
 ## Phase 2 — Close OKF storage and validation gaps
 
