@@ -30,8 +30,8 @@ from llama_index.core.vector_stores import MetadataFilter, MetadataFilters
 
 from rag.answer import assemble, build_prompt, label
 from rag.config import DEFAULT_STORE
-from rag.hybrid import BM25Retriever, hybrid_retrieve, load_bm25_nodes
-from rag.store import bm25_path, load_index
+from rag.hybrid import BM25Retriever, hybrid_retrieve
+from rag.store import load_pair
 
 
 def retrieve(index, bm25: BM25Retriever, args):
@@ -78,17 +78,13 @@ def main() -> None:
                     help="输出机器可读 JSON（答案 + 引用来源追溯），供程序/工具调用")
     args = ap.parse_args()
 
-    if not bm25_path(args.store).exists():
-        msg = f"存储目录不存在或未入库：{args.store}；请先运行 ingest.py"
+    try:
+        index, bm25 = load_pair(args.store)
+    except (OSError, ValueError, KeyError) as exc:
         if args.as_json:
-            print(json.dumps({"question": args.question, "mode": args.mode, "top_k": args.top_k,
-                              "answer": None, "llm_error": None, "citations": [], "error": msg},
-                             ensure_ascii=False))
+            print(json.dumps({"question": args.question, "answer": None, "citations": [], "error": str(exc)}))
             sys.exit(1)
-        sys.exit(msg)
-
-    index = load_index(args.store)
-    bm25 = BM25Retriever(load_bm25_nodes(bm25_path(args.store)))
+        sys.exit(str(exc))
 
     hits = retrieve(index, bm25, args)
     if not hits:

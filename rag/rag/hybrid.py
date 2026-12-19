@@ -1,6 +1,6 @@
 """混合检索：BGE 向量 + BM25 关键词，RRF 融合（参考 4-4）。
 
-BM25 索引在入库时和向量库一起落盘（pickle 存节点列表），
+BM25 索引在入库时和向量库一起落盘（保存节点及已拟合的索引），
 查询时不需要重建语料，加载即用。
 """
 
@@ -32,8 +32,7 @@ class BM25Retriever:
 
     def __init__(self, nodes: Sequence[TextNode]):
         self.nodes = list(nodes)
-        self.corpus = [tokenize(n.text) for n in self.nodes]
-        self.bm25 = BM25Okapi(self.corpus)
+        self.bm25 = BM25Okapi([tokenize(n.text) for n in self.nodes])
 
     def retrieve(self, query: str, top_k: int = 5) -> List[NodeWithScore]:
         scores = self.bm25.get_scores(tokenize(query))
@@ -41,13 +40,12 @@ class BM25Retriever:
         return [NodeWithScore(node=self.nodes[i], score=float(scores[i])) for i in order]
 
 
-def save_bm25_nodes(nodes: Sequence[TextNode], path: Path) -> None:
-    """把 BM25 的语料节点落盘，和向量库放在同一个存储目录。"""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(pickle.dumps(list(nodes)))
+def save_bm25(nodes: Sequence[TextNode], path: Path) -> None:
+    """持久化已拟合的词频、文档长度、IDF 以及对应节点。"""
+    path.write_bytes(pickle.dumps(BM25Retriever(nodes)))
 
 
-def load_bm25_nodes(path: Path) -> List[TextNode]:
+def load_bm25(path: Path) -> BM25Retriever:
     return pickle.loads(path.read_bytes())
 
 

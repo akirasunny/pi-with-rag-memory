@@ -30,6 +30,10 @@ Load the login materials, preserve relative source paths and section or page met
 
 **Screenshot 1:** show the ingest command, embedding model, generation, node totals for both indexes, and one actual chunk with its text and source. Confirm a fresh process can retrieve from disk.
 
+### Phase 2 results
+
+Generation `7ab64cbac6624904808a094ae9087154` reloaded with 36 vector entries and 36 fitted BM25 entries sharing identical node IDs. The default model produced 512-dimensional vectors. The [build screenshot](../demos/rag/01-index-build.png) records a complete FAQ chunk, source heading, and content fingerprint. A separate offline query process reopened the generation and returned five hybrid hits for the assignment question. A failure injected during BM25 persistence left the prior generation queryable. Regression checks also rejected a different model ID, wrong dimension, and equal-count mismatched node sets.
+
 ## Phase 3 — Compare retrieval and verify the cited answer
 
 Run vector, BM25, and RRF against one index generation with identical question and filters. Apply filtering to both candidate pools before ranking. Record ranks 1–5 for each method with source, heading, score, and snippet. Show all five and emphasize the first three to satisfy both result-count instructions. Explain differences using observed hits; scores from different algorithms have different meanings.

@@ -12,7 +12,7 @@ rag/.venv/bin/python rag/query.py --json --mode hybrid -q "$question"
 node --import tsx src/cli.ts --dir . invoke rag_query '{"question":"What is the validity period of a login session in minutes?","mode":"hybrid","top_k":5}'
 ```
 
-The default embedding model is `BAAI/bge-small-zh-v1.5`. To switch, export `RAG_EMBED_MODEL` with a supported FastEmbed model ID, rebuild with `rag/ingest.py --overwrite`, and keep the same setting for every query (including the agent CLI). For experiments, pass the same separate `--store` path to both Python scripts. FastEmbed supplies the model's actual vector dimensions. Phase 2 will add on-disk compatibility checks. The project-local model cache, Python environment, and default index directory are Git-ignored.
+The default embedding model is `BAAI/bge-small-zh-v1.5`. To switch, export `RAG_EMBED_MODEL` with a supported FastEmbed model ID, rebuild with `rag/ingest.py --overwrite`, and keep the same setting for every query (including the agent CLI). For experiments, pass the same separate `--store` path to both Python scripts. FastEmbed supplies the model's actual vector dimensions. Reload checks the stored model ID, vector dimensions, and shared node IDs. The project-local model cache, Python environment, and default index directory are Git-ignored.
 
 Generation defaults to live-tested `MiniMax-M4`; override it independently with `RAG_LLM_MODEL`. The original fixture model returned HTTP 404 (retired). Generation uses the MiniMax configuration in `rag/config.py` (relative to this README) and reads `MINIMAX_CN_API_KEY` from the local Hermes credential file. For retrieval diagnostics, add `--no-llm` and select `vector`, `bm25`, or `hybrid`. The query runs from the same corpus and persisted nodes used by the agent tool.
 
@@ -20,9 +20,15 @@ Generation defaults to live-tested `MiniMax-M4`; override it independently with 
 
 ```bash
 export RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-rag/.venv/bin/python rag/ingest.py --store rag/.cache/multilingual-index
+rag/.venv/bin/python rag/ingest.py --overwrite --store rag/.cache/multilingual-index
 HF_HUB_OFFLINE=1 rag/.venv/bin/python rag/query.py --store rag/.cache/multilingual-index --no-llm --json -q 'What is the validity period of a login session in minutes?'
 unset RAG_EMBED_MODEL
 ```
 
 The second command uses cached weights and a separate 384-dimensional index. Leave the override unset when querying the baseline 512-dimensional store.
+
+### Published index layout
+
+Ingestion writes each generation to its own directory under `storage/generations/`. The directory contains the LlamaIndex files, a fitted BM25 index with its nodes, and the model/count/dimension manifest. Only after reloading and verifying the pair does ingestion atomically replace `storage/CURRENT`. Readers resolve that pointer once per query. Previous generations remain available to readers that already opened them. For a Phase 1 flat store, run `rag/.venv/bin/python rag/ingest.py --overwrite` once to publish the first paired generation.
+
+[Phase 2 build screenshot](../demos/rag/01-index-build.png)

@@ -3,7 +3,7 @@
 流程（参考 4-4）：
   语料加载（md/py/html/csv/pdf）→ Markdown 按标题切、代码整文件一个节点
   → BGE 本地 embedding 写入 SimpleVectorStore 落盘
-  → 同一批节点 pickle 落盘，供 BM25 查询时使用。
+  → 用同一批节点拟合 BM25，验证两套索引后发布新一代。
 
 用法：
   python ingest.py                          # 默认吃本目录的 corpus/，写 storage/
@@ -22,8 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from rag.config import DEFAULT_CORPUS, DEFAULT_STORE
 from rag.docload import load_all
-from rag.hybrid import save_bm25_nodes
-from rag.store import bm25_path, build_and_save, chunk_documents
+from rag.store import chunk_documents, publish
 
 
 def main() -> None:
@@ -52,11 +51,15 @@ def main() -> None:
     nodes = chunk_documents(docs, chunk_size=args.chunk_size)
     print(f"[分块] {len(nodes)} 个节点")
 
-    build_and_save(nodes, args.store, overwrite=True)
-    save_bm25_nodes(nodes, bm25_path(args.store))
-    print(f"[完成] 向量库 + BM25 索引已写入 {args.store}"
-          f"（用时 {time.time() - t0:.1f}s）")
-    print("  查询请用：python query.py --question \"...\"")
+    manifest = publish(nodes, args.store)
+    print(f"Generation: {manifest['generation']}")
+    print(f"Embedding: {manifest['embedding_model']} ({manifest['dimension']} dimensions)")
+    print(f"Reload verified: vector={len(nodes)}, BM25={len(nodes)}, identical node IDs")
+    sample = next((node for node in nodes if node.metadata["doc_type"] == "doc" and len(node.text) > 60), nodes[0])
+    print(f"Sample: {sample.metadata['file_path']} | {sample.metadata['heading']}")
+    print(f"Content SHA-256: {sample.metadata['content_sha256']}")
+    print(sample.text)
+    print(f"Published to {args.store} in {time.time() - t0:.1f}s")
 
 
 if __name__ == "__main__":

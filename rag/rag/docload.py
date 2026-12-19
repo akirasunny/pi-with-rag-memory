@@ -89,18 +89,6 @@ def load_table(path: Path) -> str:
     return "\n".join(out)
 
 
-def load_pdf(path: Path) -> str:
-    """PDF：pypdf 逐页抽文字。"""
-    from pypdf import PdfReader
-
-    reader = PdfReader(str(path))
-    pages = []
-    for i, page in enumerate(reader.pages, 1):
-        text = (page.extract_text() or "").strip()
-        pages.append(f"<!-- page {i} -->\n{text}")
-    return "\n\n".join(pages)
-
-
 # ---------------------------------------------------------------- 入口
 
 def load_all(corpus: Path) -> List[Document]:
@@ -128,7 +116,11 @@ def load_all(corpus: Path) -> List[Document]:
             docs.append(Document(text=clean_text(text), metadata=base,
                                  id_=base["file_path"]))
         elif path.suffix == ".pdf":
-            text = load_pdf(path)
-            docs.append(Document(text=clean_text(text), metadata=base,
-                                 id_=base["file_path"]))
+            from pypdf import PdfReader
+
+            for number, page in enumerate(PdfReader(path).pages, 1):
+                text = clean_text(page.extract_text() or "")
+                if text.strip():
+                    docs.append(Document(text=text, metadata={**base, "page": number},
+                                         id_=f"{base['file_path']}#page={number}"))
     return docs
