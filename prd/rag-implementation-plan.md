@@ -54,6 +54,10 @@ Rebuild both indexes, activate the verified generation together, restart the que
 
 **Screenshot 3:** show the same question, updated generation, new live answer and cited source text. Include the stale-chunk check and the prior value for comparison.
 
+### Phase 4 results
+
+The [recorded run](../demos/rag/03-policy-update.json) rebuilt a disposable copy and used separate query processes with MiniMax-M4. Baseline generation `b830ebbe6944488ab55d5eeb66157f4b` answered 30 minutes. Updated generation `09d1cd41edda43b78808212b278297a5` answered 20 minutes. Both persisted indexes matched all 22 current nodes, with zero of the 22 superseded fingerprints remaining. The report lists changed paths, archival exclusions, result rankings and supporting source text. The failed-publication regression also passed. [Screenshot 3](../demos/rag/03-policy-update.png)
+
 ## Phase 5 — Verify the agent integration and package the submission
 
 Exercise `rag_query` through the public CLI and ToolRuntime. Verify actual hybrid generation, BM25 retrieval-only output, strict inputs including integer top-k, all three roles, audit records, disabled behavior, missing indexes, malformed output, provider unavailability, and timeouts. Return an explicit error on backend failure and a clear explanation when generation is skipped. Check that queries leave corpus and index files unchanged. Keep ingestion and updates in the operator workflow.

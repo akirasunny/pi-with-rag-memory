@@ -40,3 +40,15 @@ HF_HUB_OFFLINE=1 rag/.venv/bin/python rag/compare.py --html /tmp/pi-rag-phase3.h
 ```
 
 This loads the active generation once, ranks the same question with the same document-type filter (optional `--doc-type`), and sends only the five hybrid hits to the live generation provider. The assignment-specific checker accepts a single duration with supporting citations to the login implementation or policy. Inspect the [recorded JSON](../demos/rag/02-retrieval-comparison.json) for the full rankings and the [screenshot](../demos/rag/02-retrieval-comparison.png) for the comparison view.
+
+### Verify a policy update
+
+```bash
+HF_HUB_OFFLINE=1 rag/.venv/bin/python rag/update_demo.py --html /tmp/pi-rag-phase4.html > /tmp/pi-rag-phase4.json
+```
+
+With the embedding weights cached and the live MiniMax provider configured, this builds a 30-minute baseline in a temporary directory and queries it. The demo then edits the copied corpus, publishes a 20-minute generation to the same temporary store, and queries it in a fresh process. It archives dated history, release notes, and the versioned PDF outside the current corpus. A corrected Markdown edition preserves the PDF's requirements and updates its login TTL reference. The CSV edit targets only the login row.
+
+The report includes both live answers, all three rankings for each generation, revised and archived source paths, and superseded fingerprints checked against the persisted vector and BM25 nodes. The default store and the original corpus remain available for reproducing the baseline.
+
+[Updated answer screenshot](../demos/rag/03-policy-update.png) · [Recorded update report](../demos/rag/03-policy-update.json)

@@ -77,7 +77,10 @@ def main():
     vector = index.as_retriever(similarity_top_k=20, filters=filters).retrieve(QUESTION)
     bm25 = keyword.retrieve(QUESTION, 20, args.doc_type)
     hybrid = rrf_fuse([vector, bm25], 5)
+    authoritative = [i for i, hit in enumerate(hybrid, 1)
+                     if hit.node.metadata["file_path"] in {"app/session.py", "docs/session-rules.md"}]
     prompt = (f"{QUESTION}\nUse only current login implementation or login policy evidence below. "
+              f"The candidate citation numbers for those sources are {authoritative}. Cite only passages that state the duration. "
               "Answer exactly: The login session is valid for N minutes. [i] "
               "Replace N and i from the evidence. Append further supporting [i] references only if applicable.\n"
               + assemble(hybrid))

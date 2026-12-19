@@ -1,0 +1,366 @@
+{
+  "baseline": {
+    "question": "What is the validity period of a login session in minutes?",
+    "generation": "b830ebbe6944488ab55d5eeb66157f4b",
+    "model": "MiniMax-M4",
+    "rankings": {
+      "Vector": [
+        {
+          "rank": 1,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则 > 续期",
+          "score": 0.56807,
+          "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 30 分钟。"
+        },
+        {
+          "rank": 2,
+          "file": "app/session.py",
+          "heading": "(整文件)",
+          "score": 0.5663,
+          "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 30 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+        },
+        {
+          "rank": 3,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则 > 到期边界",
+          "score": 0.56316,
+          "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+        },
+        {
+          "rank": 4,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则",
+          "score": 0.55518,
+          "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+        },
+        {
+          "rank": 5,
+          "file": "history/2026-09-12-expiry-bug.md",
+          "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+          "score": 0.55376,
+          "snippet": "## 排查\n\n- 打开 `app/session.py`，发现判断写的是 `now <= expires_at`。\n- 用边界时刻构造请求，`now == expires_at` 返回 True，确认复现。"
+        }
+      ],
+      "BM25": [
+        {
+          "rank": 1,
+          "file": "app/config.py",
+          "heading": "(整文件)",
+          "score": 6.30465,
+          "snippet": "\"\"\"项目配置。\n\n注意：这里的 SESSION_TTL_MINUTES 是运维覆盖用的，默认值为空。\n真正的默认有效期常量在 app/session.py。\n\"\"\"\n\nimport os\n\n# 允许运维通过环境变量覆盖登录会话有效期（分钟）。\nSESSION_TTL_MINUTES = os.environ.get(\"SESSION_TTL_MINUTES\", \"\")"
+        },
+        {
+          "rank": 2,
+          "file": "app/auth.py",
+          "heading": "(整文件)",
+          "score": 4.65616,
+          "snippet": "\"\"\"登录与退出的入口。\n\n本模块负责令牌的生命周期：签发、校验、续期、失效。\n退出登录功能尚未实现，见 logout() 的 TODO。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport hmac\nimport secrets\nimport time\n\nfrom .session import SESSION_TTL_SECONDS, is_session_valid, refresh_expiry\n\n_TOKEN_STORE: dict[str, dict] = {}\n_SECRET = b\"login-demo-"
+        },
+        {
+          "rank": 3,
+          "file": "app/session.py",
+          "heading": "(整文件)",
+          "score": 2.81723,
+          "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 30 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+        },
+        {
+          "rank": 4,
+          "file": "docs/testing-guide.md",
+          "heading": "login_demo 测试指南",
+          "score": 2.62245,
+          "snippet": "# login_demo 测试指南"
+        },
+        {
+          "rank": 5,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则",
+          "score": 2.40739,
+          "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+        }
+      ],
+      "RRF": [
+        {
+          "rank": 1,
+          "file": "app/session.py",
+          "heading": "(整文件)",
+          "score": 0.032,
+          "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 30 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+        },
+        {
+          "rank": 2,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则",
+          "score": 0.03101,
+          "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+        },
+        {
+          "rank": 3,
+          "file": "web/release-notes-2.4.0.html",
+          "heading": "login_demo v2.4.0 发布说明",
+          "score": 0.02921,
+          "snippet": "# login_demo v2.4.0 发布说明\n\n发布日期：2026-09-20。本次发布调整了登录会话的到期判定。"
+        },
+        {
+          "rank": 4,
+          "file": "history/2026-09-12-expiry-bug.md",
+          "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+          "score": 0.02908,
+          "snippet": "## 排查\n\n- 打开 `app/session.py`，发现判断写的是 `now <= expires_at`。\n- 用边界时刻构造请求，`now == expires_at` 返回 True，确认复现。"
+        },
+        {
+          "rank": 5,
+          "file": "docs/faq.md",
+          "heading": "常见问题（FAQ） > 能否把有效期改长一点",
+          "score": 0.02837,
+          "snippet": "## 能否把有效期改长一点\n\n- 可以，但需要产品确认。修改前先读 `docs/session-rules.md`，不要直接改代码常量。"
+        }
+      ]
+    },
+    "answer": "The login session is valid for 30 minutes. [1]",
+    "minutes": 30,
+    "citations": [
+      {
+        "index": 1,
+        "file": "app/session.py",
+        "heading": "(整文件)",
+        "quote": "SESSION_TTL_SECONDS = 30 * 60  # 登录会话"
+      }
+    ]
+  },
+  "updated": {
+    "question": "What is the validity period of a login session in minutes?",
+    "generation": "09d1cd41edda43b78808212b278297a5",
+    "model": "MiniMax-M4",
+    "rankings": {
+      "Vector": [
+        {
+          "rank": 1,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则 > 续期",
+          "score": 0.56799,
+          "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 20 分钟。"
+        },
+        {
+          "rank": 2,
+          "file": "app/session.py",
+          "heading": "(整文件)",
+          "score": 0.56534,
+          "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 20 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+        },
+        {
+          "rank": 3,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则 > 到期边界",
+          "score": 0.56316,
+          "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+        },
+        {
+          "rank": 4,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则",
+          "score": 0.55518,
+          "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+        },
+        {
+          "rank": 5,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则 > 不适用范围",
+          "score": 0.5466,
+          "snippet": "## 不适用范围\n\n- 本节规则只约束登录会话，不适用于支付会话、匿名浏览会话。"
+        }
+      ],
+      "BM25": [
+        {
+          "rank": 1,
+          "file": "app/config.py",
+          "heading": "(整文件)",
+          "score": 5.97918,
+          "snippet": "\"\"\"项目配置。\n\n注意：这里的 SESSION_TTL_MINUTES 是运维覆盖用的，默认值为空。\n真正的默认有效期常量在 app/session.py。\n\"\"\"\n\nimport os\n\n# 允许运维通过环境变量覆盖登录会话有效期（分钟）。\nSESSION_TTL_MINUTES = os.environ.get(\"SESSION_TTL_MINUTES\", \"\")"
+        },
+        {
+          "rank": 2,
+          "file": "app/auth.py",
+          "heading": "(整文件)",
+          "score": 4.65726,
+          "snippet": "\"\"\"登录与退出的入口。\n\n本模块负责令牌的生命周期：签发、校验、续期、失效。\n退出登录功能尚未实现，见 logout() 的 TODO。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport hmac\nimport secrets\nimport time\n\nfrom .session import SESSION_TTL_SECONDS, is_session_valid, refresh_expiry\n\n_TOKEN_STORE: dict[str, dict] = {}\n_SECRET = b\"login-demo-"
+        },
+        {
+          "rank": 3,
+          "file": "app/session.py",
+          "heading": "(整文件)",
+          "score": 2.88846,
+          "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 20 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+        },
+        {
+          "rank": 4,
+          "file": "docs/logout-prd-revised.md",
+          "heading": "登录退出需求（修订版）",
+          "score": 2.17382,
+          "snippet": "# 登录退出需求（修订版）\n\nlogin_demo 产品需求说明 v2.5.0（草稿）\n文档编号 PRD-LOGIN-025，维护人：认证组。本说明用于规划退出登录功能。\n1. 目标\n用户可以在任意页面点击“退出登录”，服务端立即让该会话令牌失效，不需要等待 20 分钟自然到期。\n2. 令牌失效的判定\n退出登录之后，同一个令牌再次调用 check() 必须返回 False。这条和“到期边界”规则一致：只要不再满足 now\n< expires_at，就判定为无效。\n3. 涉及模块\napp/auth.py  提供  logout()  入口；app/session.py  保存有效期的常量\nSES"
+        },
+        {
+          "rank": 5,
+          "file": "docs/testing-guide.md",
+          "heading": "login_demo 测试指南",
+          "score": 1.99685,
+          "snippet": "# login_demo 测试指南"
+        }
+      ],
+      "RRF": [
+        {
+          "rank": 1,
+          "file": "app/session.py",
+          "heading": "(整文件)",
+          "score": 0.032,
+          "snippet": "\"\"\"登录会话的判定实现。\n\n本模块只负责\"令牌是否仍然有效\"的判断，不负责签发和存储。\n\"\"\"\n\nSESSION_TTL_SECONDS = 20 * 60  # 登录会话有效期，单位秒\n\n\ndef is_session_valid(now, expires_at):\n    \"\"\"判断会话在 now 时刻是否有效。\n\n    参数都是 Unix 时间戳（秒）。\n    到期时刻本身视为已过期。\n    \"\"\"\n    return now < expires_at\n\n\ndef refresh_expiry(now):\n    \"\"\"返回续期后的新到期时间。\"\"\"\n    return no"
+        },
+        {
+          "rank": 2,
+          "file": "docs/session-rules.md",
+          "heading": "登录会话有效期规则",
+          "score": 0.03078,
+          "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+        },
+        {
+          "rank": 3,
+          "file": "app/config.py",
+          "heading": "(整文件)",
+          "score": 0.02955,
+          "snippet": "\"\"\"项目配置。\n\n注意：这里的 SESSION_TTL_MINUTES 是运维覆盖用的，默认值为空。\n真正的默认有效期常量在 app/session.py。\n\"\"\"\n\nimport os\n\n# 允许运维通过环境变量覆盖登录会话有效期（分钟）。\nSESSION_TTL_MINUTES = os.environ.get(\"SESSION_TTL_MINUTES\", \"\")"
+        },
+        {
+          "rank": 4,
+          "file": "app/auth.py",
+          "heading": "(整文件)",
+          "score": 0.02946,
+          "snippet": "\"\"\"登录与退出的入口。\n\n本模块负责令牌的生命周期：签发、校验、续期、失效。\n退出登录功能尚未实现，见 logout() 的 TODO。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport hashlib\nimport hmac\nimport secrets\nimport time\n\nfrom .session import SESSION_TTL_SECONDS, is_session_valid, refresh_expiry\n\n_TOKEN_STORE: dict[str, dict] = {}\n_SECRET = b\"login-demo-"
+        },
+        {
+          "rank": 5,
+          "file": "docs/faq.md",
+          "heading": "常见问题（FAQ） > 能否把有效期改长一点",
+          "score": 0.0292,
+          "snippet": "## 能否把有效期改长一点\n\n- 可以，但需要产品确认。修改前先读 `docs/session-rules.md`，不要直接改代码常量。"
+        }
+      ]
+    },
+    "answer": "The login session is valid for 20 minutes. [1]",
+    "minutes": 20,
+    "citations": [
+      {
+        "index": 1,
+        "file": "app/session.py",
+        "heading": "(整文件)",
+        "quote": "SESSION_TTL_SECONDS = 20 * 60  # 登录会话"
+      }
+    ]
+  },
+  "changed": [
+    "app/session.py",
+    "docs/session-rules.md",
+    "docs/faq.md",
+    "docs/testing-guide.md",
+    "docs/payment-session.md",
+    "tables/session-matrix.csv",
+    "docs/logout-prd-revised.md"
+  ],
+  "archived": [
+    "history/2026-09-12-expiry-bug.md",
+    "history/2026-10-06-logout-request.md",
+    "web/release-notes-2.4.0.html",
+    "pdf/PRD-login-2.5.0.pdf"
+  ],
+  "superseded": [
+    {
+      "file": "app/session.py",
+      "fingerprint": "9eec7917294a60b522ed758edabdabca6e56f50299837772781453eedbfc2c94"
+    },
+    {
+      "file": "docs/faq.md",
+      "fingerprint": "92dfc6dcecf28e23724ef3ada3a4000d3e1322258b456678f17869fde4b63c24"
+    },
+    {
+      "file": "docs/payment-session.md",
+      "fingerprint": "cb26fce02b851e446856b64aa118666e6bbc030189497ee08d699230d49bf0f0"
+    },
+    {
+      "file": "docs/session-rules.md",
+      "fingerprint": "d07a2cd41af8b25c7e6e8aac4715c50b5398f7263ab93662d00a9bf79250a1b1"
+    },
+    {
+      "file": "docs/session-rules.md",
+      "fingerprint": "11a1d6c14cc9d91033fe1aa356900f11b7187d036cf420e6d223d0436577f660"
+    },
+    {
+      "file": "docs/testing-guide.md",
+      "fingerprint": "4158003e2f12e6a701d958bf73cc5fe1d688ecbe83bc3ad036c22466b700bf53"
+    },
+    {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "fingerprint": "215b6ef864f74070492354dd36b35c023e4e1200a198e4c736cd758bf8336a20"
+    },
+    {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "fingerprint": "97338f6d5ba84c38eef7d34ba07f1906e805bb7f901157bd8b26addc7b603978"
+    },
+    {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "fingerprint": "60747df03f3a21f026ae9bf1328ed07a0b12f51a37e199b94c02e19a7b31c8e3"
+    },
+    {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "fingerprint": "c89bd2206600d49391bbb4b8cdd2cef565f13803e7487fca102be5a3834041c5"
+    },
+    {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "fingerprint": "6f3d22300746da5f46120578ca6400bbcb693c4468ab1bbcbe775f4999fab799"
+    },
+    {
+      "file": "history/2026-10-06-logout-request.md",
+      "fingerprint": "19ba7f7d1468ac94f0ae356a7d4f57b22e198c587a4b7add7cf30ea2baa58288"
+    },
+    {
+      "file": "history/2026-10-06-logout-request.md",
+      "fingerprint": "3aebee587f18cd38d149139354adc160df26b52f7cf94fb1c8cb740787a100f4"
+    },
+    {
+      "file": "history/2026-10-06-logout-request.md",
+      "fingerprint": "c83b0e801561f54d9bd844310b7283d9a3f9ba33184d42ffef2b9b2e25d845e2"
+    },
+    {
+      "file": "history/2026-10-06-logout-request.md",
+      "fingerprint": "d499902511a1e68a8dcee4d67c7c9c70d54b79e3b2e68eede6a36899b52c7822"
+    },
+    {
+      "file": "history/2026-10-06-logout-request.md",
+      "fingerprint": "e9d059b07c6868c5bd94f3996b89467446ed43360cc6a24139a5397bab50c47b"
+    },
+    {
+      "file": "pdf/PRD-login-2.5.0.pdf",
+      "fingerprint": "0aee5c0a6b4fa117bdc9879c7c2eb06e20717d4aaa69fd6457cc1e0d3f4a3cc7"
+    },
+    {
+      "file": "tables/session-matrix.csv",
+      "fingerprint": "f484a5c9421e8730a7bf8d2acc6136df70f1bf26ad30982a8d3254027c84fda3"
+    },
+    {
+      "file": "web/release-notes-2.4.0.html",
+      "fingerprint": "bb8fe8bb2ca8e2341729caad3dbfdecae762cfde8182c22de51c0fc1c75393ee"
+    },
+    {
+      "file": "web/release-notes-2.4.0.html",
+      "fingerprint": "31069d419ebcd0ea6af706bdc988831e223e882364d283f88cda8048b902ee89"
+    },
+    {
+      "file": "web/release-notes-2.4.0.html",
+      "fingerprint": "0e878f6660827b12ed53b3168b0de484461094324476c28e5d4e997cce46382c"
+    },
+    {
+      "file": "web/release-notes-2.4.0.html",
+      "fingerprint": "d3b0c4fb3fa09d6966d3c75eca6dfde18523b1f1409e5e41aae4caf8c8f02d7a"
+    }
+  ],
+  "stale_vector": 0,
+  "stale_bm25": 0,
+  "updated_nodes": 22
+}
