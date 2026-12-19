@@ -194,8 +194,8 @@ export function loadConfig(
     rag: {
       // 没写 rag 段或未显式启用时关闭：老配置与启动自检行为不变（不注册 rag_query 工具）。
       enabled: raw.rag?.enabled === true,
-      dir: resolve(directory, raw.rag?.dir ?? "../../../rag"),
-      python: raw.rag?.python ?? "python",
+      dir: resolve(directory, raw.rag?.dir ?? "../rag"),
+      python: raw.rag?.python?.includes("/") ? resolve(directory, raw.rag.python) : raw.rag?.python ?? "python",
       timeoutMs: raw.rag?.timeout_ms ?? 90_000,
       defaultTopK: raw.rag?.top_k ?? 5,
     },

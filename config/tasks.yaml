@@ -49,7 +49,7 @@ tasks:
   fix_tests:
     display_name: 任务二 · 测试生成与修复（让失败用例变绿）
     match: [修复, 失败用例, 补充测试, 缺陷]
-    workspace: ../../samples/2_bug_fix/demo-app
+    workspace: ../fixtures/2_bug_fix/demo-app
     script: scripts/fix-session-boundary.yaml
     test_command: ["npm", "test", "--"]
     deliverable: src/auth/session-policy.ts

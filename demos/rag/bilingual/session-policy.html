@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Login session policy</title>
+<h1>Login session policy</h1><p>This policy applies to login_demo administrator logins.</p>
+<h2>Session validity period</h2><p>The login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds.</p>
+<h2>Expiry boundary</h2><p>A session is expired when the current time equals its expiry timestamp.</p>
+<h2>Idle sessions</h2><p>An idle session does not renew automatically.</p>
+<h2>Refresh</h2><p>A user request can refresh the expiry timestamp before the response is returned.</p>
+<h2>Scope</h2><p>Payment sessions and anonymous browsing have separate policies.</p>
+</html>

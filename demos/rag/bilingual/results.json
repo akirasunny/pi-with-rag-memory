@@ -1,0 +1,590 @@
+{
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "answer_model": "MiniMax-M4",
+  "generations": [
+    {
+      "generation": "47ee6116a22c4bc484628f967b1e3d5f",
+      "minutes": 30,
+      "queries": {
+        "en": {
+          "question": "What is the validity period of a login session in minutes?",
+          "rankings": {
+            "vector": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.76081,
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.60782,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 30 分钟。\n- 计时方式：从签发时刻开始计算，30 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.53195,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 0.53053,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 30 分钟。"
+              },
+              {
+                "rank": 5,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 0.48304,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              }
+            ],
+            "bm25": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 10.7543,
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 4.04619,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              },
+              {
+                "rank": 3,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Refresh",
+                "score": 3.85423,
+                "snippet": "## Refresh\n\nA user request can refresh the expiry timestamp before the response is returned."
+              },
+              {
+                "rank": 4,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy",
+                "score": 2.02894,
+                "snippet": "# Login session policy\n\nThis policy applies to login_demo administrator logins."
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "score": 1.0809,
+                "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+              }
+            ],
+            "rrf": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.03279,
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 0.03151,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.03105,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 30 分钟。\n- 计时方式：从签发时刻开始计算，30 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 4,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Refresh",
+                "score": 0.03102,
+                "snippet": "## Refresh\n\nA user request can refresh the expiry timestamp before the response is returned."
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.03058,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              }
+            ]
+          },
+          "mixed": {
+            "answer": "A login session is valid for 30 minutes. [1]",
+            "citations": [
+              {
+                "index": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              }
+            ],
+            "trace": "4debd732-4f89-420c-b74b-c91ffb64832e"
+          },
+          "cross_language": {
+            "answer": "30 minutes [1].",
+            "citations": [
+              {
+                "index": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 30 分钟。\n- 计时方式：从签发时刻开始计算，30 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              }
+            ],
+            "trace": "d5da7d70-4250-45db-8fbb-48c18c399969"
+          }
+        },
+        "zh": {
+          "question": "登录会话的有效期是多少分钟？",
+          "rankings": {
+            "vector": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.59624,
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.56185,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 30 分钟。\n- 计时方式：从签发时刻开始计算，30 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 0.46158,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 30 分钟。"
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.39813,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              },
+              {
+                "rank": 5,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 0.32232,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              }
+            ],
+            "bm25": [
+              {
+                "rank": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 5.23989,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 30 分钟。\n- 计时方式：从签发时刻开始计算，30 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "score": 3.70208,
+                "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 2.39158,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 30 分钟。"
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 不适用范围",
+                "score": 1.81861,
+                "snippet": "## 不适用范围\n\n- 本节规则只约束登录会话，不适用于支付会话、匿名浏览会话。"
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.3438,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              }
+            ],
+            "rrf": [
+              {
+                "rank": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.03252,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 30 分钟。\n- 计时方式：从签发时刻开始计算，30 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 0.03175,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 30 分钟。"
+              },
+              {
+                "rank": 3,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.03132,
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.03101,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "score": 0.03083,
+                "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+              }
+            ]
+          },
+          "mixed": {
+            "answer": "登录会话的有效期为 **30 分钟**。[1][3]",
+            "citations": [
+              {
+                "index": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 30 分钟。\n- 计时方式：从签发时刻开始计算，30 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "index": 3,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              }
+            ],
+            "trace": "e645a267-e2f3-4d91-ba32-d73fbad82bca"
+          },
+          "cross_language": {
+            "answer": "登录会话自签发起有效期为 **30 分钟**。[1]",
+            "citations": [
+              {
+                "index": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "snippet": "## Session validity period\n\nThe login session is valid for 30 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              }
+            ],
+            "trace": "14564763-b160-4a86-bcfe-78de53a45aee"
+          }
+        }
+      }
+    },
+    {
+      "generation": "1fa2c15f882d41fea95f4a7dc3a83337",
+      "minutes": 20,
+      "queries": {
+        "en": {
+          "question": "What is the validity period of a login session in minutes?",
+          "rankings": {
+            "vector": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.74842,
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.59793,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 20 分钟。\n- 计时方式：从签发时刻开始计算，20 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.53195,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 0.51466,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 20 分钟。"
+              },
+              {
+                "rank": 5,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 0.48304,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              }
+            ],
+            "bm25": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 10.7543,
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 4.04619,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              },
+              {
+                "rank": 3,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Refresh",
+                "score": 3.85423,
+                "snippet": "## Refresh\n\nA user request can refresh the expiry timestamp before the response is returned."
+              },
+              {
+                "rank": 4,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy",
+                "score": 2.02894,
+                "snippet": "# Login session policy\n\nThis policy applies to login_demo administrator logins."
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "score": 1.0809,
+                "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+              }
+            ],
+            "rrf": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.03279,
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 0.03151,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.03105,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 20 分钟。\n- 计时方式：从签发时刻开始计算，20 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 4,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Refresh",
+                "score": 0.03102,
+                "snippet": "## Refresh\n\nA user request can refresh the expiry timestamp before the response is returned."
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.03058,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              }
+            ]
+          },
+          "mixed": {
+            "answer": "A login session is valid for 20 minutes. [1]",
+            "citations": [
+              {
+                "index": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              }
+            ],
+            "trace": "c8938227-5d94-4204-844a-b1b78c6ba6d6"
+          },
+          "cross_language": {
+            "answer": "A login session is valid for 20 minutes. [1]",
+            "citations": [
+              {
+                "index": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 20 分钟。\n- 计时方式：从签发时刻开始计算，20 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              }
+            ],
+            "trace": "ebe54253-7f3e-432b-ac2b-a5c769f3b465"
+          }
+        },
+        "zh": {
+          "question": "登录会话的有效期是多少分钟？",
+          "rankings": {
+            "vector": [
+              {
+                "rank": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.58017,
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.54842,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 20 分钟。\n- 计时方式：从签发时刻开始计算，20 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 0.44207,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 20 分钟。"
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.39813,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              },
+              {
+                "rank": 5,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Expiry boundary",
+                "score": 0.32232,
+                "snippet": "## Expiry boundary\n\nA session is expired when the current time equals its expiry timestamp."
+              }
+            ],
+            "bm25": [
+              {
+                "rank": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 5.23989,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 20 分钟。\n- 计时方式：从签发时刻开始计算，20 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "score": 3.70208,
+                "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+              },
+              {
+                "rank": 3,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 2.39158,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 20 分钟。"
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 不适用范围",
+                "score": 1.81861,
+                "snippet": "## 不适用范围\n\n- 本节规则只约束登录会话，不适用于支付会话、匿名浏览会话。"
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.3438,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              }
+            ],
+            "rrf": [
+              {
+                "rank": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "score": 0.03252,
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 20 分钟。\n- 计时方式：从签发时刻开始计算，20 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "rank": 2,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "score": 0.03175,
+                "snippet": "## 续期\n\n- 用户发起请求后，服务在响应返回前刷新 `expires_at`。\n- 新的到期时间 = 请求到达时刻 + 20 分钟。"
+              },
+              {
+                "rank": 3,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "score": 0.03132,
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              },
+              {
+                "rank": 4,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "score": 0.03101,
+                "snippet": "## 到期边界\n\n- 项目约定：当前时刻恰好等于到期时刻时，会话必须判定为无效。\n- 也就是说，`now == expires_at` 属于已过期。\n- 实现上有效条件写作 `now < expires_at`，不要写成 `now <= expires_at`。"
+              },
+              {
+                "rank": 5,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "score": 0.03083,
+                "snippet": "# 登录会话有效期规则\n\n适用服务：login_demo 登录服务。"
+              }
+            ]
+          },
+          "mixed": {
+            "answer": "登录会话有效期为 **20 分钟**。[1][3]",
+            "citations": [
+              {
+                "index": 1,
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "snippet": "## 有效期长度\n\n- 管理后台的登录会话有效期为 20 分钟。\n- 计时方式：从签发时刻开始计算，20 分钟后到期。\n- 空闲会话不自动续期，必须由用户请求触发刷新。"
+              },
+              {
+                "index": 3,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              }
+            ],
+            "trace": "4e504035-0834-4125-8140-67ec607a9b8b"
+          },
+          "cross_language": {
+            "answer": "登录会话自签发起有效期为 **20 分钟**。[1]",
+            "citations": [
+              {
+                "index": 1,
+                "file": "web/session-policy.html",
+                "heading": "Login session policy > Session validity period",
+                "snippet": "## Session validity period\n\nThe login session is valid for 20 minutes from issuance. The implementation expresses SESSION_TTL_SECONDS in seconds."
+              }
+            ],
+            "trace": "865de3e1-eeaf-46de-9147-e059f8fbea52"
+          }
+        }
+      }
+    }
+  ]
+}

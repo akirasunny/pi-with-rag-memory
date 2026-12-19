@@ -78,11 +78,10 @@ memory:
 # 返回「答案 + 引用来源追溯」。dir 相对 config/ 解析；RAG 目录在沙箱工作区之外，靠绝对脚本路径调用。
 # enabled=false（或不写这一段）时不注册 rag_query，行为回退到改造前。
 rag:
-  # TODO: 实现检索后端，让此目录下的 query.py 支持 src/tools/rag.ts 约定的 JSON 接口。
   enabled: true
-  dir: ../../../rag
+  dir: ../rag
   # 需指向装齐 llama-index / fastembed / rank_bm25 / openai 依赖的解释器。
-  python: python
+  python: ../rag/.venv/bin/python
   timeout_ms: 90000
   top_k: 5
 

@@ -1,3 +1,4 @@
+import { Check } from "typebox/value";
 import { validateToolArguments } from "@earendil-works/pi-ai";
 import type { Tool, ToolCall } from "@earendil-works/pi-ai";
 import type {
@@ -78,10 +79,7 @@ export class ToolRuntime {
 
     let validatedArgs: Record<string, unknown>;
     try {
-      validatedArgs = validateToolArguments(
-        toolToPi(tool),
-        callToPi(request.toolCallId, request.modelName, request.args),
-      ) as Record<string, unknown>;
+      validatedArgs = validateArgs(tool, request.toolCallId, request.args);
     } catch (error) {
       // 结构层：字段名、类型、边界。上游那份文案已经点到字段，但只说"不合格"，
       // 不说合格长什么样。这段回喂文案是给模型看的，所以把契约一并贴上。
@@ -368,10 +366,7 @@ export class ToolRuntime {
     let validatedArgs: Record<string, unknown>;
     try {
       tool = this.registry.getByModelName(approval.tool_name);
-      validatedArgs = validateToolArguments(
-        toolToPi(tool),
-        callToPi(approval.tool_call_id, approval.tool_name, args),
-      ) as Record<string, unknown>;
+      validatedArgs = validateArgs(tool, approval.tool_call_id, args);
     } catch (error) {
       this.store.finishApproval(id, "failed", "INVALID_ARGUMENT");
       return failure("INVALID_ARGUMENT", error instanceof Error ? error.message : "参数校验失败");
@@ -625,4 +620,11 @@ export function redact(value: unknown, configured: string[] = []): unknown {
     );
   }
   return value;
+}
+
+function validateArgs(tool: RegisteredTool, id: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (tool.metadata.strictArguments && !Check(tool.metadata.parameters, args)) {
+    throw new Error("参数不符合工具的原始 JSON 类型或边界");
+  }
+  return validateToolArguments(toolToPi(tool), callToPi(id, tool.modelName, args)) as Record<string, unknown>;
 }

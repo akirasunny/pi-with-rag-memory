@@ -1,5 +1,4 @@
 .DS_Store
-fixtures/
 
 # Node dependencies and TypeScript output
 node_modules/
@@ -17,3 +16,8 @@ __pycache__/
 !.env.example
 /data/*.db
 /data/*.db-*
+
+# Local RAG runtime and generated indexes
+/rag/.venv/
+/rag/storage/
+/rag/.cache/
