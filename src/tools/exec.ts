@@ -79,8 +79,8 @@ export function createRunTestTool(sandbox: Sandbox, config: PlatformConfig): Man
     },
     async handler({ args, signal }) {
       if (config.tools.testCommand.length === 0) {
-        const which = config.task ? `任务类型 ${config.task.id} ` : "当前任务";
-        throw new ToolRuntimeError("TEST_COMMAND_MISSING", `无法执行: ${which}未声明 test_command`);
+        const which = config.task ? `Task ${config.task.id}` : "Current task";
+        throw new ToolRuntimeError("TEST_COMMAND_MISSING", `${which} has no test_command configured`);
       }
       const target = optionalText(args, "test_file");
       // Pass a normalized relative path to the test command so its echoed invocation is reproducible
@@ -99,12 +99,12 @@ async function run(sandbox: Sandbox, argv: string[], rawTimeout: unknown, signal
   const stdout = clipHead(result.stdout, sandbox.rules.maxOutputChars);
   const stderr = clipHead(result.stderr, sandbox.rules.maxOutputChars);
   return [
-    `$ ${argv.join(" ")} · 退出码 ${result.exit_code ?? "无"}${result.signal ? ` / 信号 ${result.signal}` : ""}` +
-      ` · ${result.duration_ms}ms${result.timed_out ? " · 超时被终止" : ""}`,
+    `$ ${argv.join(" ")} · exit code ${result.exit_code ?? "none"}${result.signal ? ` / signal ${result.signal}` : ""}` +
+      ` · ${result.duration_ms}ms${result.timed_out ? " · terminated on timeout" : ""}`,
     stdout.text.trimEnd(),
     stderr.text.trimEnd() ? `--- stderr ---\n${stderr.text.trimEnd()}` : "",
     stdout.truncated || stderr.truncated || result.truncated
-      ? `[输出超过 ${sandbox.rules.maxOutputChars} 字符，超出部分未进入上下文]`
+      ? `[Output clipped to ${sandbox.rules.maxOutputChars} characters]`
       : "",
   ]
     .filter(Boolean)

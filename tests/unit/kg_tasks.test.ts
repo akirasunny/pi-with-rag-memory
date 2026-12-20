@@ -42,6 +42,28 @@ describe("P1 task configuration", () => {
     expect(applyTask(config, task, "/tmp/other-repo").sandbox.root).toBe("/tmp/other-repo");
   });
 
+  it.each([
+    ["understand", "Explain the Login Flow", "梳理登录逻辑"],
+    ["fix_tests", "Repair the failing tests", "修复失败用例"],
+    ["debt_audit", "Audit technical debt", "技术债巡检"],
+  ])("applies the same %s settings for English and Chinese goals", (id, english, chinese) => {
+    const config = loadConfig(CONFIG_FILE);
+    const expected = applyTask(config, taskById(tasks(), id));
+    for (const goal of [english, chinese]) {
+      const selected = resolveTask(config, { goal })!;
+      expect(selected.id).toBe(id);
+      expect(applyTask(config, selected)).toEqual(expected);
+    }
+  });
+
+  it("uses declaration order for overlaps and honors an explicit task ID", () => {
+    const config = loadConfig(CONFIG_FILE);
+    const goal = "Audit technical debt in the login flow";
+    expect(resolveTask(config, { goal })?.id).toBe("understand");
+    expect(resolveTask(config, { goal, taskId: "debt_audit" })?.id).toBe("debt_audit");
+    expect(() => resolveTask(config, { goal: "Check repository status" })).toThrow(/TASK_TYPE_UNMATCHED/);
+  });
+
   it("applies task-specific deny_write_extra and allow_write_extra paths", () => {
     const config = loadConfig(CONFIG_FILE);
     const merged = applyTask(config, taskById(tasks(), "fix_tests"));
@@ -114,7 +136,7 @@ describe("P1 task configuration", () => {
     const result = await harness.invoke("run_test", {});
     expect(result.ok).toBe(false);
     expect(result.code).toBe("TEST_COMMAND_MISSING");
-    expect(String(result.content)).toContain("任务类型 understand 未声明 test_command");
+    expect(String(result.content)).toContain("Task understand has no test_command configured");
   });
 
   it("AC-5 enforces task write restrictions and renders the delivery requirements", async () => {
@@ -191,7 +213,7 @@ describe("P5 task-specific approval settings", () => {
     const gated = await harness.invoke("run_test", {});
     expect(gated.code).toBe("APPROVAL_REQUIRED");
     // The reason should identify the task override so an operator knows which setting to change.
-    expect(String(gated.content)).toContain("本类任务把这件工具点名进了审批门口");
+    expect(String(gated.content)).toContain("The task's approval gate explicitly lists this tool");
 
     // With another task configuration, the same run_test executes directly.
     const plain = createWorkspaceHarness({ testCommand: ["node", "-e", "process.exit(0)"] });

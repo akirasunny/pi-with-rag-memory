@@ -159,7 +159,7 @@ describe("Audit truncation, full line counts, and content hashes", () => {
     const [clip] = auditOutputs(harness, traceId);
     expect(clip.kept_lines).toBe(30);
     expect(clip.total_lines).toBe(61);
-    expect(clip.text).toContain("[以下 31 行未入库，全文哈希见 full_sha256]");
+    expect(clip.text).toContain("[31 lines omitted from the audit. See full_sha256 for the full-text hash.]");
     expect(clip.full_sha256).toBe(createHash("sha256").update(String(result.content)).digest("hex"));
   });
 });

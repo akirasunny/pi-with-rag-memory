@@ -1,4 +1,4 @@
-"""MiniMax adapter for the OpenAI-compatible chat endpoint used in lesson 4-4.
+"""MiniMax adapter for the OpenAI-compatible chat endpoint.
 
 The OpenAI model registry does not recognize MiniMax names. Supply the context
 window explicitly and mark the model as chat-capable so chat() uses the proper

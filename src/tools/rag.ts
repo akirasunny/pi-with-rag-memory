@@ -83,7 +83,7 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
     },
     async handler({ args, signal }) {
       if (!rag.enabled) {
-        throw new ToolRuntimeError("RAG_DISABLED", "RAG 服务未启用（config.platform.yaml 的 rag.enabled=false）。");
+        throw new ToolRuntimeError("RAG_DISABLED", "RAG is disabled (rag.enabled=false in config/platform.yaml).");
       }
       const question = text(args, "question");
       const argv = [rag.python, join(rag.dir, "query.py"), "--json", "-q", question];
@@ -101,12 +101,12 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
       } catch (error) {
         throw new ToolRuntimeError(
           "RAG_SPAWN_FAILED",
-          `无法启动 RAG 查询子进程（${rag.python} ${join(rag.dir, "query.py")}）：` +
+          `Cannot start RAG query process (${rag.python} ${join(rag.dir, "query.py")}): ` +
             (error instanceof Error ? error.message : String(error)),
         );
       }
       if (result.timed_out) {
-        throw new ToolRuntimeError("RAG_TIMEOUT", `RAG 查询超过 ${rag.timeoutMs}ms 被终止`);
+        throw new ToolRuntimeError("RAG_TIMEOUT", `RAG query exceeded ${rag.timeoutMs} ms and was terminated`);
       }
 
       let payload: unknown;
@@ -115,15 +115,15 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
         payload = JSON.parse(result.stdout);
       } catch {
         throw new ToolRuntimeError(result.exit_code === 0 ? "RAG_BAD_OUTPUT" : "RAG_BACKEND_FAILED",
-          `query.py 未返回 JSON（退出码 ${result.exit_code}）：${detail || result.stdout.slice(-200)}`);
+          `query.py returned invalid JSON (exit code ${result.exit_code}): ${detail || result.stdout.slice(-200)}`);
       }
       const error = payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
       if (result.exit_code !== 0 || error !== undefined) {
-        throw new ToolRuntimeError("RAG_BACKEND_FAILED", `query.py 失败：${String(error ?? detail).slice(-1200)}`);
+        throw new ToolRuntimeError("RAG_BACKEND_FAILED", `query.py failed: ${String(error ?? detail).slice(-1200)}`);
       }
       if (!Check(responseSchema, payload) || payload.question !== question || payload.mode !== (mode ?? "hybrid")
           || payload.top_k !== topK || payload.citations.length > topK) {
-        throw new ToolRuntimeError("RAG_BAD_OUTPUT", `query.py 返回字段与请求不符：${detail}`);
+        throw new ToolRuntimeError("RAG_BAD_OUTPUT", `query.py response does not match the request: ${detail}`);
       }
       const { answer, llm_error: llmError, citations } = payload;
       const ids = new Set(citations.map(item => item.index));
@@ -131,12 +131,12 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
       if (ids.size !== citations.length || citations.some(item => item.index > topK) ||
           (answer !== null && (args.no_llm === true || llmError !== null || refs.size !== ids.size || [...refs].some(id => !ids.has(id)))) ||
           (answer === null && !llmError && args.no_llm !== true)) {
-        throw new ToolRuntimeError("RAG_BAD_OUTPUT", "回答、生成状态或引用编号不一致");
+        throw new ToolRuntimeError("RAG_BAD_OUTPUT", "Inconsistent answer, generation status, or citation numbers");
       }
       return [
-        `RAG 查询：${question}（模式 ${payload.mode} · top_k ${topK} · ${citations.length} 条证据 · ${result.duration_ms}ms）`,
-        "【回答】", answer ?? (llmError ? `未生成：${llmError}` : "只召回证据，未调模型"),
-        "【引用来源追溯】",
+        `RAG query: ${question} (mode ${payload.mode} · top_k ${topK} · ${citations.length} passages · ${result.duration_ms}ms)`,
+        "Answer:", answer ?? (llmError ? `Generation unavailable: ${llmError}` : "Retrieval only; generation skipped"),
+        "Cited sources:",
         ...citations.map(item => `[${item.index}] ${item.file} § ${item.heading} (score ${item.score.toFixed(4)})\n    ${item.snippet}`),
       ].join("\n");
     },

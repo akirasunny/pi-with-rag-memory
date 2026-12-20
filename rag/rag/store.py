@@ -99,7 +99,7 @@ def build_and_save(nodes: List[TextNode], store_dir: Path,
                    overwrite: bool = True) -> VectorStoreIndex:
     """Embed nodes with BGE and persist the SimpleVectorStore in store_dir. BM25 uses the same nodes."""
     if store_dir.exists() and not overwrite:
-        raise RuntimeError(f"{store_dir} 已存在；加 --overwrite 覆盖")
+        raise RuntimeError(f"Index directory already exists: {store_dir}. Use --overwrite to rebuild.")
     embed_model = get_embedding()
     Settings.embed_model = embed_model
     store = SimpleVectorStore()

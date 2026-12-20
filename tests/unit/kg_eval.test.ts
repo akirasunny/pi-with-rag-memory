@@ -21,7 +21,7 @@ describe("Evaluation runner", () => {
     expect(outcome.delivered).toBe(false);
     expect(outcome.deliverable_path).toBe("src/auth/session-policy.ts");
     expect(outcome.approvals).toBeGreaterThan(0);
-    expect(outcome.uncovered.join()).toContain("停在审批");
+    expect(outcome.uncovered.join()).toContain("Awaiting approval");
 
     // The working copy contains the sample and the database resides outside that workspace.
     expect(existsSync(join(outcome.evidence.workspace, "src", "auth", "session-policy.ts"))).toBe(true);
@@ -31,10 +31,10 @@ describe("Evaluation runner", () => {
     expect(existsSync(outFile)).toBe(true);
     const json = JSON.parse(readFileSync(outFile.replace(/\.md$/, ".json"), "utf8")) as EvalReport;
     expect(json.outcomes[0].run_id).toBe(outcome.run_id);
-    expect(readFileSync(outFile, "utf8")).toContain("执行状态回答");
+    expect(readFileSync(outFile, "utf8")).toContain("Execution status describes");
   }, 60_000);
 
-  it("renders Chinese status labels and escapes table cell pipes", () => {
+  it("renders English status labels and escapes table cell pipes", () => {
     const markdown = renderMarkdown({
       generated_at: "2026-01-01T00:00:00.000Z",
       decider: "mock",
@@ -62,9 +62,9 @@ describe("Evaluation runner", () => {
         },
       ],
     });
-    expect(markdown).toContain("待审批");
+    expect(markdown).toContain("Awaiting approval");
     expect(markdown).toContain("演示 \\| 任务");
-    expect(markdown).toContain("(未声明)");
+    expect(markdown).toContain("(unspecified)");
     expect(markdown).toContain("整体未覆盖项");
     expect(markdown).toContain("单任务未覆盖项");
   });

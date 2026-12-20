@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # 4-6/rag
 
-# Use the bundled corpus from lesson 4-4.
+# Use the bundled corpus.
 DEFAULT_CORPUS = ROOT / "corpus"
 
 # Directory for the persisted vector and BM25 indexes.
@@ -24,7 +24,7 @@ API_BASE = "https://api.minimaxi.com/v1"
 
 
 def api_key() -> str:
-    """Read the MiniMax key from ~/.hermes/.env, as in lesson 4-4."""
+    """Read the MiniMax key from ~/.hermes/.env"""
     env = Path.home() / ".hermes" / ".env"
     if not env.is_file():
         raise RuntimeError("MiniMax credential file is missing")

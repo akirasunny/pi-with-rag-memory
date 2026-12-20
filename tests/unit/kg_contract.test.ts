@@ -42,8 +42,8 @@ describe("Schema bounds in tool contracts", () => {
     const coerced = await harness.invoke("read_file", { path: "README.md", limit: "2" });
 
     expect(coerced.ok).toBe(true);
-    expect(String(coerced.content)).toContain("显示 1-2");
-    expect(String(coerced.content)).toContain("续读用 offset=3");
+    expect(String(coerced.content)).toContain("showing 1-2");
+    expect(String(coerced.content)).toContain("continue at offset=3");
   });
 });
 
@@ -132,10 +132,10 @@ describe("Contract validation during assembly", () => {
       }),
     );
 
-    expect(problems.join("\n")).toContain("允许多余字段");
-    expect(problems.join("\n")).toContain("path: 没有 description");
-    expect(problems.join("\n")).toContain("limit: 没写下界");
-    expect(problems.join("\n")).toContain("limit: 没写上界");
+    expect(problems.join("\n")).toContain("additionalProperties must be false");
+    expect(problems.join("\n")).toContain("path: missing description");
+    expect(problems.join("\n")).toContain("limit: missing lower bound");
+    expect(problems.join("\n")).toContain("limit: missing upper bound");
   });
 
   it("prints the model-visible contract through the CLI", () => {
@@ -143,9 +143,9 @@ describe("Contract validation during assembly", () => {
     const patch = renderContract(productionTools()).find((entry) => entry.internal_name === "apply_patch");
 
     expect(read?.fields.map((field) => `${field.name}:${field.bounds}`)).toEqual([
-      "path:长度 ≥ 1",
+      "path:length ≥ 1",
       "offset:≥ 1",
-      "limit:≥ 1 且 ≤ 2000",
+      "limit:≥ 1 and ≤ 2000",
     ]);
     expect(read?.semantic_rules.map((rule) => rule.code)).toEqual([
       "CONTRACT_PATH_MUST_BE_RELATIVE",

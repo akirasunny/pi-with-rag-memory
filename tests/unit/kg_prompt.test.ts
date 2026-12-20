@@ -59,7 +59,7 @@ describe("Local prompt rendering", () => {
     harness.config.gateway.promptVersion = "v9";
 
     await expect(renderSystemPrompt(harness.config, harness.context({ tenantId: "" }))).rejects.toThrow(
-      "提示词缺少必需变量: tenant_id",
+      "Missing required prompt variable: tenant_id",
     );
     const ok = await renderSystemPrompt(harness.config, harness.context());
     expect(ok.prompt).toBe("租户 tenant_a\n");
@@ -69,14 +69,14 @@ describe("Local prompt rendering", () => {
     const harness = createWorkspaceHarness();
     harness.config.gateway.promptName = "no.such.prompt";
     await expect(renderSystemPrompt(harness.config, harness.context())).rejects.toThrow(
-      "prompts.yaml 里没有 no.such.prompt",
+      "Prompt no.such.prompt not found in prompts.yaml",
     );
 
     writePrompts(harness, { prompts: { "codebase.agent": { versions: { v1: { template: "x\n" } } } } });
     harness.config.gateway.promptName = "codebase.agent";
     harness.config.gateway.promptVersion = "v2";
     await expect(renderSystemPrompt(harness.config, harness.context())).rejects.toThrow(
-      "codebase.agent 没有版本 v2",
+      "codebase.agent has no version v2",
     );
   });
 

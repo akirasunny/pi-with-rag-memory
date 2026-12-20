@@ -55,10 +55,10 @@ export function createMemoryRecallTool(memory: OkfMemory): ManagedTool {
         const concept = memory.read(id);
         return [
           `# ${concept.title}`,
-          `概念 ID：${concept.id} · 类型：${concept.type}` +
-            (concept.tags.length ? ` · 标签：${concept.tags.join(", ")}` : "") +
-            (concept.generatedAt ? ` · 生成于 ${concept.generatedAt}` : ""),
-          concept.description ? `描述：${concept.description}` : "",
+          `Concept ID: ${concept.id} · type: ${concept.type}` +
+            (concept.tags.length ? ` · tags: ${concept.tags.join(", ")}` : "") +
+            (concept.generatedAt ? ` · generated: ${concept.generatedAt}` : ""),
+          concept.description ? `Description: ${concept.description}` : "",
           "",
           concept.body.trim(),
         ]
@@ -70,15 +70,15 @@ export function createMemoryRecallTool(memory: OkfMemory): ManagedTool {
       const hits = memory.search(query, limit);
       const all = memory.list();
       if (all.length === 0) {
-        return "长期记忆还是空的。读到值得跨 Run 记住的事实时，用 memory_remember 写一个概念进来。";
+        return "Memory is empty. Use memory_remember to save a concept worth keeping across runs.";
       }
       if (hits.length === 0) {
-        return `记忆里有 ${all.length} 个概念，但没有命中「${query}」。换个关键词，或者用 memory_recall 不带参数看全量摘要。`;
+        return `No matches for "${query}" among ${all.length} concepts. Try another keyword or call memory_recall without arguments.`;
       }
       return [
-        `记忆里有 ${all.length} 个概念，命中 ${hits.length} 个：`,
+        `Matched ${hits.length} of ${all.length} concepts:`,
         ...hits.map((meta) => `- [${meta.id}] ${meta.title} · ${meta.type}${meta.description ? ` · ${meta.description}` : ""}`),
-        "读全文：memory_recall id=<概念ID>。",
+        "Read the full entry with memory_recall id=<concept ID>.",
       ].join("\n");
     },
   };
@@ -142,9 +142,9 @@ export function createMemoryRememberTool(memory: OkfMemory, requireConfirmation:
         generatedBy: `${context.agentName}/2.0.0`,
       });
       return (
-        `${result.created ? "已记住" : "已更新"}概念 ${result.id}\n` +
-        `落盘：${result.path}\n` +
-        `index.md 与 log.md 已同步；下一次 Run 开工前会自动回读。`
+        `${result.created ? "Created" : "Updated"} concept ${result.id}\n` +
+        `Saved to ${result.path}\n` +
+        `Updated index.md and log.md. The next run will load the concept digest.`
       );
     },
   };
@@ -170,7 +170,7 @@ function createMemoryDeleteTool(memory: OkfMemory, requireConfirmation: boolean)
     async handler({ args }) {
       const id = text(args, "id");
       memory.delete(id);
-      return `已删除概念 ${id}`;
+      return `Deleted concept ${id}`;
     },
   };
 }

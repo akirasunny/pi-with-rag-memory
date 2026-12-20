@@ -46,7 +46,7 @@ describe("LoopGuard public budget seam", () => {
     expect(approvalGuard.shouldStop("approval-1")).toEqual({
       stop: true,
       code: "AWAITING_APPROVAL",
-      reason: "工具调用正在等待人工审批",
+      reason: "Tool call is awaiting approval",
     });
   });
 });

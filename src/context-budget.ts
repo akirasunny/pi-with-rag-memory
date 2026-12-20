@@ -220,7 +220,7 @@ export function clipForAudit(value: unknown, rules: ContextRules): AuditClip {
   }
   const truncated = kept.length < lines.length;
   return {
-    text: truncated ? `${kept.join("\n")}\n[以下 ${lines.length - kept.length} 行未入库，全文哈希见 full_sha256]` : text,
+    text: truncated ? `${kept.join("\n")}\n[${lines.length - kept.length} lines omitted from the audit. See full_sha256 for the full-text hash.]` : text,
     truncated,
     total_lines: lines.length,
     total_chars: text.length,

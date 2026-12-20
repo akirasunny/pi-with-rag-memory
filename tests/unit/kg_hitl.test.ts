@@ -76,7 +76,7 @@ describe("HitlGateway HTTP contract", () => {
   it("sends no requests in disabled mode", async () => {
     const gateway = disabledHitlGateway();
     expect(gateway.enabled).toBe(false);
-    await expect(gateway.getTicket("x")).rejects.toThrowError(/HITL_DISABLED|没有挂审批工作流/);
+    await expect(gateway.getTicket("x")).rejects.toThrowError(/HITL_DISABLED|Graph approvals are disabled/);
   });
 
   it("submits eligible roles with snake_case ticket fields", async () => {

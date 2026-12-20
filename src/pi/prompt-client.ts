@@ -71,13 +71,13 @@ function renderLocally(config: PlatformConfig, variables: Record<string, string>
     prompts?: Record<string, { versions: Record<string, PromptTemplate> }>;
   };
   const entry = raw.prompts?.[config.gateway.promptName];
-  if (!entry) throw new Error(`prompts.yaml 里没有 ${config.gateway.promptName}`);
+  if (!entry) throw new Error(`Prompt ${config.gateway.promptName} not found in prompts.yaml`);
   const template = entry.versions[config.gateway.promptVersion];
   if (!template) {
-    throw new Error(`${config.gateway.promptName} 没有版本 ${config.gateway.promptVersion}`);
+    throw new Error(`Prompt ${config.gateway.promptName} has no version ${config.gateway.promptVersion}`);
   }
   for (const name of template.required_variables ?? []) {
-    if (!variables[name]) throw new Error(`提示词缺少必需变量: ${name}`);
+    if (!variables[name]) throw new Error(`Missing required prompt variable: ${name}`);
   }
   const prompt = fillTemplate(template.template, variables);
   return { prompt, version: config.gateway.promptVersion, contentHash: sha256(prompt), source: "local" };

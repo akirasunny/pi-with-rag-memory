@@ -69,7 +69,7 @@ def run(root, name, *args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--html", type=Path)
-    parser.add_argument("--evidence-dir", type=Path, help="保存同一次运行的建库和基线对比证据")
+    parser.add_argument("--evidence-dir", type=Path, help="Save index build and baseline comparison evidence from this run")
     args = parser.parse_args()
     if args.evidence_dir:
         args.evidence_dir = args.evidence_dir.resolve()

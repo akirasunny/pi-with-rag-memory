@@ -141,7 +141,7 @@ function pathOf(row: AuditRow): string {
  */
 export function deliverableLine(v: DeliverableVerification): string {
   return (
-    `[交付物] ${v.expected_path ?? "(本类任务未声明)"} · 写入 ${v.delivered ? "有账可查" : "无账可查"}` +
-    ` · 模型自述 ${v.model_claims ? "提到" : "未提到"} · 自述无据 ${v.claim_without_evidence ? "是" : "否"}`
+    `[Deliverable] ${v.expected_path ?? "(unspecified)"} · audited write: ${v.delivered ? "yes" : "no"}` +
+    ` · mentioned by model: ${v.model_claims ? "yes" : "no"} · unsupported claim: ${v.claim_without_evidence ? "yes" : "no"}`
   );
 }

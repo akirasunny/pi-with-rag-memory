@@ -78,7 +78,7 @@ export async function runEval(options: EvalOptions = {}): Promise<EvalReport> {
   const rawPlatform = parse(readFileSync(configPath, "utf8")) as Record<string, any>;
   const tasksFile = resolve(configDir, rawPlatform.tasks?.file ?? "tasks.yaml");
   const tasks = loadTasks(tasksFile);
-  if (tasks.length === 0) throw new Error(`TASKS_FILE_EMPTY: ${tasksFile} 里没有可评估的任务类型`);
+  if (tasks.length === 0) throw new Error(`TASKS_FILE_EMPTY: no task types to evaluate in ${tasksFile}`);
 
   const requested: EvalCase[] = options.cases ?? tasks.map((task) => ({ task: task.id }));
   const cases: ResolvedEvalCase[] = requested.map((entry) => ({
@@ -109,7 +109,7 @@ export async function runEval(options: EvalOptions = {}): Promise<EvalReport> {
     decider,
     outcomes,
     // Summarize shared findings here and keep task-specific review items with their cases.
-    uncovered: ["任务二的新增测试能力需单独验收：本报告只覆盖既有失败用例驱动的修复闭环"],
+    uncovered: ["Generating new tests needs separate evaluation. This report covers repairs driven by existing failing tests."],
   };
   writeReports(report, options.outFile ?? resolve("artifacts/eval_report.md"));
   return report;
@@ -125,8 +125,8 @@ async function runCase(input: {
   decider: DeciderRequest;
 }): Promise<EvalOutcome> {
   const task = input.tasks.find((item) => item.id === input.entry.task);
-  if (!task) throw new Error(`TASK_TYPE_UNKNOWN: 配置里没有任务类型 ${input.entry.task}`);
-  if (!task.workspace) throw new Error(`TASK_FIELD_MISSING: ${task.id} 没有 workspace，评估不知道该复制哪个样本`);
+  if (!task) throw new Error(`TASK_TYPE_UNKNOWN: no task configured with ID ${input.entry.task}`);
+  if (!task.workspace) throw new Error(`TASK_FIELD_MISSING: ${task.id} requires a workspace to copy for evaluation`);
 
   const runRoot = join(input.workRoot, `${input.stamp}-${task.id}`);
   const repo = join(runRoot, "repo");
@@ -165,10 +165,10 @@ async function runCase(input: {
   const awaiting = Boolean(result.pending_approval_id);
   const status = awaiting ? "awaiting_approval" : result.stop.code === "COMPLETED" ? "completed" : "stopped";
   const uncovered = awaiting
-    ? ["本轮停在审批：完成审批并执行获批操作后才能判定交付"]
+    ? ["Awaiting approval. Execute the approved operation before verifying delivery."]
     : result.deliverable.delivered
       ? []
-      : ["交付物在审计里没有成功写入记录"];
+      : ["The audit contains no successful write for the deliverable."];
 
   return {
     task: task.id,
@@ -201,7 +201,7 @@ function writeReports(report: EvalReport, mdPath: string): void {
 
 export function renderMarkdown(report: EvalReport): string {
   const header =
-    "| 任务 | Run ID | 决策来源 | 执行状态 | 停止原因 | 验收结论 | 工具调用 | 审批 | 耗时(ms) | Token | 费用($) | 产物 |";
+    "| Task | Run ID | Decider | Execution status | Stop reason | Acceptance | Tool calls | Approvals | Duration (ms) | Tokens | Cost ($) | Deliverable |";
   const divider = "|---|---|---|---|---|---|---|---|---|---|---|---|";
   const rows = report.outcomes.map((outcome) =>
     [
@@ -209,39 +209,39 @@ export function renderMarkdown(report: EvalReport): string {
       outcome.run_id,
       outcome.decider,
       statusText(outcome.status),
-      `${outcome.stop_code}：${outcome.stop_reason}`,
-      outcome.accepted ? "交付物有账" : "未通过",
+      `${outcome.stop_code}: ${outcome.stop_reason}`,
+      outcome.accepted ? "Verified write" : "Unverified",
       String(outcome.tool_calls),
       String(outcome.approvals),
       String(outcome.elapsed_ms),
       String(outcome.tokens),
       outcome.cost_usd.toFixed(6),
-      outcome.deliverable_path ?? "(未声明)",
+      outcome.deliverable_path ?? "(unspecified)",
     ]
       .map(escapeCell)
       .join(" | "),
   );
   return [
-    "# 两类任务评估报告",
+    "# Task evaluation report",
     "",
-    `生成时间：${report.generated_at}　｜　决策口径：${report.decider}`,
+    `Generated: ${report.generated_at} · Decider: ${report.decider}`,
     "",
-    "执行状态回答“这一趟怎么结束的”，验收结论回答“交付物有没有账”——两者必须分开看。",
+    "Execution status describes how the run ended. Acceptance requires an audited write of the expected deliverable.",
     "",
     header,
     divider,
     ...rows.map((row) => `| ${row} |`),
     "",
-    "## 未覆盖与待复核",
+    "## Coverage gaps and pending review",
     "",
     ...report.uncovered.map((item) => `- ${item}`),
-    ...report.outcomes.flatMap((outcome) => outcome.uncovered.map((item) => `- ${outcome.display_name}：${item}`)),
+    ...report.outcomes.flatMap((outcome) => outcome.uncovered.map((item) => `- ${outcome.display_name}: ${item}`)),
     "",
-    "## 复核路径",
+    "## Evidence locations",
     "",
     ...report.outcomes.map(
       (outcome) =>
-        `- ${outcome.display_name}：工作副本 \`${outcome.evidence.workspace}\`，账本 \`${outcome.evidence.database}\`，` +
+        `- ${outcome.display_name}: workspace \`${outcome.evidence.workspace}\`, database \`${outcome.evidence.database}\`, ` +
         `Trace \`${outcome.evidence.trace_id}\``,
     ),
     "",
@@ -249,9 +249,9 @@ export function renderMarkdown(report: EvalReport): string {
 }
 
 function statusText(status: string): string {
-  if (status === "completed") return "已完成";
-  if (status === "awaiting_approval") return "待审批";
-  return "已停止";
+  if (status === "completed") return "Completed";
+  if (status === "awaiting_approval") return "Awaiting approval";
+  return "Stopped";
 }
 
 function escapeCell(value: string): string {

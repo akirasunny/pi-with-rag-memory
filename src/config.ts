@@ -218,12 +218,12 @@ export function parseGate(value: unknown): ApprovalGate {
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
     return { mode: "auto", tools: value as string[] };
   }
-  throw new Error(`APPROVAL_GATE: gate 只能是 auto / none / 工具名单，收到 ${JSON.stringify(value)}`);
+  throw new Error(`APPROVAL_GATE: expected auto, none, or a list of tools; received ${JSON.stringify(value)}`);
 }
 
 /** An omitted list leaves nobody eligible. The graph rejects the ticket at the first gate. */
 export function parseApprovers(value: unknown): string[] {
   if (value === undefined || value === null) return [];
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value as string[];
-  throw new Error(`APPROVAL_ROSTER: approvers 必须是角色名单，收到 ${JSON.stringify(value)}`);
+  throw new Error(`APPROVAL_ROSTER: expected a list of roles for approvers; received ${JSON.stringify(value)}`);
 }

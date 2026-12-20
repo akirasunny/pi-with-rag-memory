@@ -73,7 +73,7 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
     inlineScript: input.script,
   });
   const { models, model } = decider;
-  const selectionLine = `[决策器] ${deciderLabel(selection)} · ${selection.reason}`;
+  const selectionLine = `[Decider] ${deciderLabel(selection)} · ${selection.reason}`;
   platform.store.addTrace({
     traceId,
     eventType: "decider.selected",
@@ -107,7 +107,7 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
   }));
   const systemMessage: SystemMessage = { role: "system", content: promptBundle.prompt, timestamp: Date.now() };
   const userMessage: UserMessage = { role: "user", content: input.prompt, timestamp: Date.now() };
-  let stop = { stop: false, code: "CONTINUE", reason: "预算允许继续" };
+  let stop = { stop: false, code: "CONTINUE", reason: "Within budget" };
   let blockedByGate = false;
   /**
    * Save original arguments by toolCallId. pi can reject a call before prepare() sees it, so capture the
@@ -164,7 +164,7 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
         // nobody is eligible. A subsequent model reply could misrepresent that outcome.
         if (decision.terminate) {
           blockedByGate = true;
-          stop = { stop: true, code: decision.code ?? "GATE_BLOCKED", reason: decision.message ?? "Runtime 拦下了这次调用" };
+          stop = { stop: true, code: decision.code ?? "GATE_BLOCKED", reason: decision.message ?? "The runtime blocked this call" };
           return { block: true, reason: decision.reason, terminate: true };
         }
         return { block: true, reason: decision.reason };
@@ -184,8 +184,8 @@ export async function runManagedAgent(platform: Platform, input: RunAgentInput) 
         // An assistant reply without tool calls ends the loop.
         const askedForWork = turn.message.content.some((part) => part.type === "toolCall");
         stop = askedForWork
-          ? { stop: false, code: "CONTINUE", reason: "预算允许继续" }
-          : { stop: true, code: "COMPLETED", reason: "模型给出最终回答，Loop 正常收口" };
+          ? { stop: false, code: "CONTINUE", reason: "Within budget" }
+          : { stop: true, code: "COMPLETED", reason: "The model returned a final answer" };
         return { action: askedForWork ? "continue" : "end" };
       },
     },
@@ -262,7 +262,7 @@ async function observeEvent(
       eventType: "decider.step",
       payload: { step: stepIdentity.steps, label: stepIdentity.label },
     });
-    input.onDeciderStep?.(`[决策器 · 第${stepIdentity.steps}步] ${stepIdentity.label}`);
+    input.onDeciderStep?.(`[Decider · step ${stepIdentity.steps}] ${stepIdentity.label}`);
     for (const part of event.message.content) {
       if (part.type === "toolCall") {
         rawArgsByToolCall.set(part.id, part.arguments as Record<string, unknown>);

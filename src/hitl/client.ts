@@ -55,16 +55,16 @@ export interface HitlGateway {
 const LOCAL_ONLY: HitlGateway = {
   enabled: false,
   async openTicket() {
-    throw new HitlGatewayError("HITL_DISABLED", "没有挂审批工作流，不会向图提单");
+    throw new HitlGatewayError("HITL_DISABLED", "Graph approvals are disabled. Tickets are managed locally.");
   },
   async decide() {
-    throw new HitlGatewayError("HITL_DISABLED", "没有挂审批工作流，审批由本地 store 直接决定");
+    throw new HitlGatewayError("HITL_DISABLED", "Graph approvals are disabled. Record decisions in the local store.");
   },
   async getTicket() {
-    throw new HitlGatewayError("HITL_DISABLED", "没有挂审批工作流，没有远端工单可查");
+    throw new HitlGatewayError("HITL_DISABLED", "Graph approvals are disabled. No remote tickets are available.");
   },
   async listTickets() {
-    throw new HitlGatewayError("HITL_DISABLED", "没有挂审批工作流，没有远端工单可查");
+    throw new HitlGatewayError("HITL_DISABLED", "Graph approvals are disabled. No remote tickets are available.");
   },
 };
 
@@ -126,7 +126,7 @@ class HttpHitlGateway implements HitlGateway {
   private async raw(method: string, path: string, body?: unknown): Promise<unknown> {
     const apiKey = process.env[this.config.apiKeyEnv];
     if (!apiKey) {
-      throw new HitlGatewayError("HITL_KEY_MISSING", `审批服务需要环境变量 ${this.config.apiKeyEnv}`);
+      throw new HitlGatewayError("HITL_KEY_MISSING", `Approval service requires environment variable ${this.config.apiKeyEnv}`);
     }
     let response: Response;
     try {
@@ -140,7 +140,7 @@ class HttpHitlGateway implements HitlGateway {
       // Report connectivity failures explicitly. Only the graph can grant approval in HTTP mode.
       throw new HitlGatewayError(
         "HITL_UNREACHABLE",
-        `审批服务 ${this.config.baseUrl} 不可达：先起 hitl/service.py（${error instanceof Error ? error.message : String(error)}）`,
+        `Cannot reach approval service at ${this.config.baseUrl}. Start hitl/service.py (${error instanceof Error ? error.message : String(error)})`,
       );
     }
     const text = await response.text();
@@ -148,7 +148,7 @@ class HttpHitlGateway implements HitlGateway {
     if (!response.ok) {
       throw new HitlGatewayError(
         String(parsed.code ?? `HTTP_${response.status}`),
-        String(parsed.message ?? `审批服务返回 ${response.status}`),
+        String(parsed.message ?? `Approval service returned HTTP ${response.status}`),
       );
     }
     return parsed;

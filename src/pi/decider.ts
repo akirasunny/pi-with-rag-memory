@@ -31,7 +31,7 @@ export interface ScriptedStep {
 export function loadDeciderScript(path: string): ScriptedStep[] {
   const raw = parse(readFileSync(path, "utf8")) as { steps?: ScriptedStep[] };
   if (!Array.isArray(raw.steps) || raw.steps.length === 0) {
-    throw new Error(`决策脚本里没有非空的 steps: ${path}`);
+    throw new Error(`Decision script requires nonempty steps: ${path}`);
   }
   return raw.steps;
 }
@@ -65,7 +65,7 @@ export function createDecider(config: PlatformConfig, script?: ScriptedStep[]) {
     models: [
       {
         id: SCRIPTED_MODEL_ID,
-        name: "离线脚本决策器",
+        name: "Offline scripted decider",
         reasoning: false,
         input: ["text"],
         cost,
@@ -84,7 +84,7 @@ export function createDecider(config: PlatformConfig, script?: ScriptedStep[]) {
     model,
     registerTo: (pi: ExtensionAPI) =>
       pi.registerProvider(SCRIPTED_PROVIDER, {
-        name: "离线脚本决策器",
+        name: "Offline scripted decider",
         // baseUrl and apiKey satisfy pi's authentication checks. streamSimple takes responses from the
         // script queue without network requests.
         baseUrl: "http://127.0.0.1:1",
@@ -93,7 +93,7 @@ export function createDecider(config: PlatformConfig, script?: ScriptedStep[]) {
         models: [
           {
             id: SCRIPTED_MODEL_ID,
-            name: "离线脚本决策器",
+            name: "Offline scripted decider",
             reasoning: false,
             input: ["text"],
             cost,
@@ -150,7 +150,7 @@ export function selectDecider(
   const requested = options.requested ?? "auto";
   // Validate raw CLI mode strings here so typos cannot silently select auto.
   if (requested !== "auto" && requested !== "mock" && requested !== "real") {
-    throw new Error(`DECIDER_MODE: 口径只能是 auto / mock / real，收到 ${String(requested)}`);
+    throw new Error(`DECIDER_MODE: expected auto, mock, or real; received ${String(requested)}`);
   }
   const apiKeyEnv = config.gateway.apiKeyEnv;
   const hasApiKey = options.hasApiKey ?? Boolean(process.env[apiKeyEnv]);
@@ -160,7 +160,7 @@ export function selectDecider(
   const callerScript = { scriptPath: options.scriptPath ?? config.task?.script, inlineSteps: options.inlineScript };
 
   const offlineName = (source: OfflineSource) =>
-    source.inlineSteps ? "(内联步骤)" : source.scriptPath ? basename(source.scriptPath) : "(没有可用脚本)";
+    source.inlineSteps ? "(inline steps)" : source.scriptPath ? basename(source.scriptPath) : "(no script available)";
   const buildOffline = (reason: string, degraded: boolean, source: OfflineSource = callerScript) => {
     const steps = source.inlineSteps ?? (source.scriptPath ? loadDeciderScript(source.scriptPath) : undefined);
     if (!steps) throw new Error(`SCRIPT_REQUIRED: ${reason}`);
@@ -186,7 +186,7 @@ export function selectDecider(
       selection: {
         requested,
         kind: "gateway" as const,
-        reason: `${apiKeyEnv} 已设置，连接 ${config.gateway.baseUrl}`,
+        reason: `${apiKeyEnv} is set. Connecting to ${config.gateway.baseUrl}`,
         script: null,
         modelId: gatewayModel,
         degraded: false,
@@ -200,25 +200,25 @@ export function selectDecider(
     // caller script overrides.
     if (config.task?.script) {
       return buildOffline(
-        `${apiKeyEnv} 未设置，降级为离线脚本决策器（${basename(config.task.script)}）`,
+        `${apiKeyEnv} is missing. Falling back to offline script ${basename(config.task.script)}`,
         true,
         { scriptPath: config.task.script },
       );
     }
-    throw new Error(`MODEL_UNAVAILABLE: ${apiKeyEnv} 未设置，而任务 ${config.task?.id ?? "(未领任务)"} 也没有配离线脚本可以降级`);
+    throw new Error(`MODEL_UNAVAILABLE: ${apiKeyEnv} is missing and task ${config.task?.id ?? "(none)"} has no fallback script`);
   }
 
   if (requested === "mock") {
-    return buildOffline(`离线脚本决策器（${offlineName(callerScript)}）`, false);
+    return buildOffline(`Offline scripted decider (${offlineName(callerScript)})`, false);
   }
 
   if (callerScript.scriptPath || callerScript.inlineSteps) {
-    return buildOffline(`离线脚本决策器（${offlineName(callerScript)}）`, false);
+    return buildOffline(`Offline scripted decider (${offlineName(callerScript)})`, false);
   }
   if (hasApiKey) return buildGateway();
   throw new Error(
-    `MODEL_UNAVAILABLE: ${apiKeyEnv} 未设置，且这次运行没有可用的离线脚本。` +
-      `加 --script <yaml>、在任务条目里配 script，或设置 ${apiKeyEnv} 连网关。`,
+    `MODEL_UNAVAILABLE: ${apiKeyEnv} is missing and no offline script is available. ` +
+      `Pass --script <yaml>, configure the task's script, or set ${apiKeyEnv} for the gateway.`,
   );
 }
 
@@ -232,6 +232,6 @@ function toAssistantMessage(step: ScriptedStep) {
     ...(step.text ? [fauxText(step.text)] : []),
     ...(step.tool_calls ?? []).map((call) => fauxToolCall(call.name, call.args ?? {})),
   ];
-  if (parts.length === 0) throw new Error("脚本的每一步至少要有文本或一次工具调用");
+  if (parts.length === 0) throw new Error("Each script step requires text or a tool call");
   return fauxAssistantMessage(parts);
 }

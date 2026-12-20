@@ -24,30 +24,30 @@ from rag.store import chunk_documents, publish
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="文档 → BGE 向量库 + BM25 索引")
+    ap = argparse.ArgumentParser(description="Build BGE vector and BM25 indexes from documents")
     ap.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS,
-                    help=f"语料目录（默认 {DEFAULT_CORPUS}）")
+                    help=f"Corpus directory (default: {DEFAULT_CORPUS})")
     ap.add_argument("--store", type=Path, default=DEFAULT_STORE,
-                    help=f"存储目录（默认 {DEFAULT_STORE}）")
+                    help=f"Index directory (default: {DEFAULT_STORE})")
     ap.add_argument("--chunk-size", type=int, default=384,
-                    help="Markdown 小节过长时的二次切分粒度（默认 384）")
+                    help="Chunk size for long Markdown sections (default: 384)")
     ap.add_argument("--overwrite", action="store_true",
-                    help="存储目录已存在时覆盖重建")
+                    help="Rebuild in an existing index directory")
     args = ap.parse_args()
 
     if not args.corpus.exists():
-        sys.exit(f"语料目录不存在：{args.corpus}")
+        sys.exit(f"Corpus directory does not exist: {args.corpus}")
     if args.store.exists() and any(args.store.iterdir()) and not args.overwrite:
-        sys.exit(f"存储目录非空：{args.store}；要重建请加 --overwrite")
+        sys.exit(f"Index directory is not empty: {args.store}. Use --overwrite to rebuild.")
 
     t0 = time.time()
     docs = load_all(args.corpus)
-    print(f"[加载] {len(docs)} 个文档（来源：{args.corpus}）")
+    print(f"Loaded {len(docs)} documents from {args.corpus}")
     for doc in docs:
         print(f"  - {doc.metadata['file_path']}  ({doc.metadata['doc_type']})")
 
     nodes = chunk_documents(docs, chunk_size=args.chunk_size)
-    print(f"[分块] {len(nodes)} 个节点")
+    print(f"Created {len(nodes)} nodes")
 
     manifest = publish(nodes, args.store)
     print(f"Generation: {manifest['generation']}")

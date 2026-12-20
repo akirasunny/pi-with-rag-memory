@@ -20,7 +20,7 @@ describe("Repository read tools", () => {
     const result = await opened().invoke("list_files", { pattern: "**/*.ts" });
 
     expect(result.code).toBe("OK");
-    expect(String(result.content)).toContain("命中 3 个文件");
+    expect(String(result.content)).toContain("3 matching files");
     expect(String(result.content)).toContain("src/routes/login.ts");
     expect(String(result.content)).not.toContain("node_modules");
     expect(String(result.content)).not.toContain("dist/");
@@ -32,7 +32,7 @@ describe("Repository read tools", () => {
     expect(String(regexp.content)).toContain("src/routes/login.ts:1: export function login(user: string) {");
 
     const literal = await harness.invoke("search_code", { pattern: "login(user: string)", literal: true });
-    expect(String(literal.content)).toContain("命中 1 处");
+    expect(String(literal.content)).toContain("matches: 1");
 
     const caseInsensitive = await harness.invoke("search_code", { pattern: "PROFILE", ignoreCase: true });
     expect(String(caseInsensitive.content)).toContain("src/routes/profile.ts:1:");
@@ -59,7 +59,7 @@ describe("Repository read tools", () => {
     const harness = opened();
     const whole = await harness.invoke("read_file", { path: "src/routes/login.ts" });
     expect(String(whole.content)).toContain("1| export function login(user: string) {");
-    expect(String(whole.content)).toContain("已到文件末尾");
+    expect(String(whole.content)).toContain("end of file");
 
     const binary = harness.write("assets/logo.bin", "PK\u0000\u0000binary");
     const rejected = await harness.invoke("read_file", { path: harness.sandbox.relativeOf(binary) });
@@ -69,7 +69,7 @@ describe("Repository read tools", () => {
     const relativeLong = harness.sandbox.relativeOf(long);
     const clipped = await harness.invoke("read_file", { path: relativeLong });
     const header = String(clipped.content).split("\n")[0];
-    expect(header).toContain("续读用 offset=");
+    expect(header).toContain("continue at offset=");
 
     const next = Number(header.match(/offset=(\d+)/)?.[1]);
     const resumed = await harness.invoke("read_file", { path: relativeLong, offset: next });
@@ -77,7 +77,7 @@ describe("Repository read tools", () => {
 
     const oneLiner = harness.write("vendor/min.js", `${"z".repeat(30_000)}`);
     const atLeastOneLine = await harness.invoke("read_file", { path: harness.sandbox.relativeOf(oneLiner) });
-    expect(String(atLeastOneLine.content)).toContain("显示 1-1 · 已到文件末尾");
+    expect(String(atLeastOneLine.content)).toContain("showing 1-1 · end of file");
   });
 
   it("lists directories first with a trailing slash in read_directory", async () => {
@@ -85,12 +85,12 @@ describe("Repository read tools", () => {
     const result = await harness.invoke("read_directory", {});
     const lines = String(result.content).split("\n");
 
-    expect(lines[0]).toBe(". · 4 项");
+    expect(lines[0]).toBe(". · 4 entries");
     expect(lines.slice(1, 4)).toEqual(["dist/", "node_modules/", "src/"]);
     expect(lines[4]).toMatch(/^README\.md {2}\d+ B$/);
 
     const limited = await harness.invoke("read_directory", { limit: 2 });
-    expect(String(limited.content)).toContain("· 只列出前 2 条");
+    expect(String(limited.content)).toContain("· showing first 2");
   });
 
   it("rejects unknown arguments and unauthorized reads before filesystem access", async () => {
@@ -148,7 +148,7 @@ describe("Repository write tools", () => {
       ],
     });
 
-    expect(String(executed.content)).toContain("已应用 2 段替换 src/routes/login.ts");
+    expect(String(executed.content)).toContain("Applied 2 edits to src/routes/login.ts");
     expect(String(executed.content)).toContain("--- src/routes/login.ts");
     expect(harness.read("src/routes/login.ts")).toContain("export async function login(user: string)");
     expect(harness.read("src/routes/login.ts")).toContain("user.length >= 3");
@@ -189,7 +189,7 @@ describe("Command and Git tools", () => {
     const result = await opened().invoke("run_test", {});
 
     expect(result.ok).toBe(true);
-    expect(String(result.content)).toContain("退出码 0");
+    expect(String(result.content)).toContain("exit code 0");
     expect(String(result.content)).toContain("2 tests passed");
   });
 
@@ -216,7 +216,7 @@ describe("Command and Git tools", () => {
     const result = await harness.invoke("run_test", {});
 
     expect(result.ok).toBe(true);
-    expect(String(result.content)).toContain("退出码 1");
+    expect(String(result.content)).toContain("exit code 1");
     expect(String(result.content)).toContain("--- stderr ---");
   });
 
@@ -226,7 +226,7 @@ describe("Command and Git tools", () => {
     expect(pending).toMatchObject({ ok: false, action: "confirm", code: "APPROVAL_REQUIRED" });
 
     const executed = await harness.approveAndRun("run_command", { command: "echo hi" });
-    expect(String(executed.content)).toContain("$ /bin/sh -c echo hi · 退出码 0");
+    expect(String(executed.content)).toContain("$ /bin/sh -c echo hi · exit code 0");
     expect(String(executed.content)).toContain("hi");
 
     const denied = await harness.invoke("run_command", { command: "echo hi" }, { roles: ["reviewer"] });
@@ -237,7 +237,7 @@ describe("Command and Git tools", () => {
     const harness = opened();
     await initGit(harness);
 
-    expect(String((await harness.invoke("git_status", {})).content)).toBe("工作区干净：没有任何改动");
+    expect(String((await harness.invoke("git_status", {})).content)).toBe("Working tree clean");
 
     harness.write("src/routes/profile.ts", "export const profile = () => ({ name: 'x' });\n");
     const status = await harness.invoke("git_status", {});
@@ -247,7 +247,7 @@ describe("Command and Git tools", () => {
     expect(String(diff.content)).toContain("+export const profile = () => ({ name: 'x' });");
 
     const untracked = await harness.invoke("git_diff", { path: "README.md" });
-    expect(String(untracked.content)).toBe("没有差异");
+    expect(String(untracked.content)).toBe("No differences");
   });
 });
 

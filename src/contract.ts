@@ -27,7 +27,7 @@ function pathMustBeRelative(field: string): ContractRule {
   return {
     code: "CONTRACT_PATH_MUST_BE_RELATIVE",
     fields: [field],
-    why: "十件工具的路径一律相对工作区根目录书写：绝对路径会把本机目录结构写进审计与审批指纹，换台机器就对不上。",
+    why: "Workspace-relative paths keep machine-specific directories out of audits and approval fingerprints.",
     violated: (args) => isAbsoluteInput(args[field]),
     message: (args, context) =>
       `${field} 收到 ${String(args[field])}，这是绝对路径。${field} 要相对工作区根目录` +
@@ -40,7 +40,7 @@ function pathMustNotBeDirectory(field: string, alternative: string): ContractRul
   return {
     code: "CONTRACT_PATH_IS_DIRECTORY",
     fields: [field],
-    why: `以 / 结尾的路径是目录，读它只会拿到一句操作系统给的 EISDIR；看目录结构该用 ${alternative}。`,
+    why: `A trailing slash denotes a directory. Use ${alternative} to inspect it.`,
     violated: (args) => typeof args[field] === "string" && String(args[field]).endsWith("/"),
     message: (args) =>
       `${field}=${String(args[field])} 以 / 结尾，这是目录。看目录内容用 ${alternative}，` +
@@ -53,7 +53,7 @@ function globMustMatchRelativePaths(field: string): ContractRule {
   return {
     code: "CONTRACT_GLOB_NEVER_MATCHES",
     fields: [field],
-    why: "pattern 与 glob 是拿“工作区内的相对路径”去比对的，以 / 开头就没有任何文件能命中，白扫一轮。",
+    why: "Patterns and globs match workspace-relative paths. A leading slash cannot match a file.",
     violated: (args) => typeof args[field] === "string" && String(args[field]).startsWith("/"),
     message: (args) =>
       `${field}=${String(args[field])} 以 / 开头，永远匹配不到文件：比对用的是相对路径。` +
@@ -66,7 +66,7 @@ function searchPatternMustCompile(): ContractRule {
   return {
     code: "CONTRACT_PATTERN_NOT_REGEX",
     fields: ["pattern", "literal"],
-    why: "search_code 默认把 pattern 当正则解释。括号不配对时编译会抛错，与其让工具报错，不如在门口说清两种写法。",
+    why: "search_code uses regular expressions by default. Invalid expressions fail before the search begins.",
     violated: (args) => {
       if (args.literal === true || typeof args.pattern !== "string") return false;
       return !compiles(args.pattern);
@@ -82,7 +82,7 @@ function patchMustChangeSomething(): ContractRule {
   return {
     code: "CONTRACT_PATCH_NO_CHANGES",
     fields: ["edits"],
-    why: "每段 oldText 都与 newText 相同 = 整批空操作。写文件要走审批，空操作也要占用一次审批额度。",
+    why: "A batch where every oldText equals newText would request write approval without changing the file.",
     violated: (args) => {
       const items = editList(args);
       return items.length > 0 && items.every((item) => item.oldText === item.newText);
@@ -98,7 +98,7 @@ function commandMustNotBeBlank(): ContractRule {
   return {
     code: "CONTRACT_COMMAND_BLANK",
     fields: ["command"],
-    why: "只有空白字符的命令会真的起一个 shell，退出码 0，什么也没做——审批单上却已经花掉一次人工确认。",
+    why: "A whitespace-only command could consume an approval and exit successfully without doing any work.",
     violated: (args) => typeof args.command === "string" && args.command.trim() === "",
     message: () => `command 里只有空白字符，没有可执行的命令。给出要执行的那条命令再发一次。`,
   };
@@ -109,7 +109,7 @@ function ragQuestionMustNotBeBlank(): ContractRule {
   return {
     code: "CONTRACT_RAG_QUESTION_BLANK",
     fields: ["question"],
-    why: "空白问题会真的起一个 query.py 子进程，跑完一轮检索却答不出东西，白耗一次 LLM 调用。",
+    why: "An empty question could start query.py and consume a model call without retrieving useful evidence.",
     violated: (args) => typeof args.question === "string" && args.question.trim() === "",
     message: () => `question 里只有空白字符，没有可查询的问题。给出自然语言问题再发一次。`,
   };
@@ -120,7 +120,7 @@ function memoryIdMustStayInsideBundle(): ContractRule {
   return {
     code: "CONTRACT_MEMORY_ID_ESCAPE",
     fields: ["id"],
-    why: "概念 ID 是记忆 bundle 内的相对路径。绝对路径与 .. 会跳到记忆目录之外，与其让 OkfMemory 拒绝，不如在门口说清。",
+    why: "Concept IDs are relative to the memory bundle. Absolute paths and parent traversal are invalid.",
     violated: (args) =>
       typeof args.id === "string" && (isAbsoluteInput(args.id) || args.id.split(/[\\/]/).includes("..")),
     message: (args) =>
@@ -185,23 +185,23 @@ export function verifyToolSchemas(tools: RegisteredTool[]): string[] {
     const schema = tool.metadata.parameters as any;
     const label = (field: string): string => `${name}.${field}`;
     if (!schema || typeof schema !== "object" || schema.type !== "object") {
-      problems.push(`${name}: 参数定义不是对象 schema，上游校验器无从校验`);
+      problems.push(`${name}: parameters must use an object schema`);
       continue;
     }
     if (schema.additionalProperties !== false) {
-      problems.push(`${name}: 允许多余字段（additionalProperties 未设为 false），模型多塞的键会一路进 handler`);
+      problems.push(`${name}: additionalProperties must be false to reject extra fields`);
     }
     for (const [field, raw] of Object.entries<unknown>((schema.properties ?? {}) as Record<string, unknown>)) {
       const rule = raw as any;
       if (!rule?.description) {
-        problems.push(`${label(field)}: 没有 description——schema 是模型唯一能看到的说明书`);
+        problems.push(`${label(field)}: missing description in the model-visible schema`);
       }
       if (field === "limit") {
-        if (rule?.minimum === undefined) problems.push(`${label(field)}: 没写下界，0 与负数会直接被上游纠正成空结果`);
-        if (rule?.maximum === undefined) problems.push(`${label(field)}: 没写上界，一次调用就能塞满上下文窗口`);
+        if (rule?.minimum === undefined) problems.push(`${label(field)}: missing lower bound on the result count`);
+        if (rule?.maximum === undefined) problems.push(`${label(field)}: missing upper bound on the result count`);
       }
       if (field === "offset" && rule?.minimum === undefined) {
-        problems.push(`${label(field)}: 没写下界，0 与负数会被当成"从第 1 行之前开始"`);
+        problems.push(`${label(field)}: missing lower bound on the starting line`);
       }
     }
   }
@@ -215,24 +215,24 @@ export function verifyContractRules(tools: RegisteredTool[]): string[] {
   for (const [name, rules] of Object.entries(RULES)) {
     const tool = byName.get(name);
     if (!tool) {
-      problems.push(`${name}: 契约规则挂在未注册的工具上，这条规则永远不会生效——要么改工具名，要么删规则`);
+      problems.push(`${name}: contract rule references an unregistered tool`);
       continue;
     }
     const properties = ((tool.metadata.parameters as any).properties ?? {}) as Record<string, unknown>;
     for (const rule of rules) {
       if (!/^CONTRACT_[A-Z_]+$/.test(rule.code)) {
-        problems.push(`${name}: 规则码 ${rule.code} 不符合 CONTRACT_ 前缀约定，审计里筛不出来`);
+        problems.push(`${name}: rule code ${rule.code} must start with CONTRACT_`);
       }
       for (const field of rule.fields) {
         if (!(field in properties)) {
-          problems.push(`${name}.${field}: 规则要读的字段不在参数定义里（少了一个字段声明或字段名写错），规则会永远拿到 undefined`);
+          problems.push(`${name}.${field}: rule references a field missing from the parameter schema`);
         }
       }
     }
   }
   for (const tool of tools) {
     if (!RULES[tool.metadata.internalName]) {
-      problems.push(`${tool.metadata.internalName}: 没有任何语义规则，确认它是否真的无参数可错`);
+      problems.push(`${tool.metadata.internalName}: no semantic rules; check whether this tool needs one`);
     }
   }
   return problems;
@@ -300,9 +300,9 @@ function boundsOf(raw: any): string {
   const items: string[] = [];
   if (raw?.minimum !== undefined) items.push(`≥ ${raw.minimum}`);
   if (raw?.maximum !== undefined) items.push(`≤ ${raw.maximum}`);
-  if (raw?.minLength !== undefined) items.push(`长度 ≥ ${raw.minLength}`);
-  if (raw?.minItems !== undefined) items.push(`条数 ≥ ${raw.minItems}`);
-  return items.join(" 且 ");
+  if (raw?.minLength !== undefined) items.push(`length ≥ ${raw.minLength}`);
+  if (raw?.minItems !== undefined) items.push(`items ≥ ${raw.minItems}`);
+  return items.join(" and ");
 }
 
 function isAbsoluteInput(value: unknown): boolean {

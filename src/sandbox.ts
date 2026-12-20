@@ -91,16 +91,16 @@ export class Sandbox {
     const absolutePath = this.absolute(input);
     const real = this.canonical(absolutePath);
     if (!this.isInside(real)) {
-      return { code: "PATH_OUT_OF_WORKSPACE", reason: `路径 ${input} 解析到工作区 ${this.root} 之外` };
+      return { code: "PATH_OUT_OF_WORKSPACE", reason: `Path ${input} resolves outside workspace ${this.root}` };
     }
     const rel = this.relativeOf(real) || ".";
     if (matchesAny(rel, this.config.denyRead)) {
-      return { code: "PATH_DENY_READ", reason: `${rel} 在 deny_read 名单中` };
+      return { code: "PATH_DENY_READ", reason: `${rel} matches deny_read` };
     }
     if (options.write && matchesAny(rel, this.config.denyWrite)) {
       // Allow listed exceptions within a denied subtree, such as the directory for new tests.
       if (!matchesAny(rel, this.config.allowWrite ?? [])) {
-        return { code: "PATH_DENY_WRITE", reason: `${rel} 在 deny_write 名单中` };
+        return { code: "PATH_DENY_WRITE", reason: `${rel} matches deny_write` };
       }
     }
     return undefined;
@@ -184,7 +184,7 @@ export class Sandbox {
         resolvePromise({
           exit_code: exitCode,
           signal,
-          stdout: truncated ? `${stdout}\n[子进程输出超过 ${maxCaptureBytes} 字节采集上限，后续已丢弃]` : stdout,
+          stdout: truncated ? `${stdout}\n[Subprocess capture exceeded ${maxCaptureBytes} bytes. Remaining output was discarded.]` : stdout,
           stderr,
           truncated,
           timed_out: timedOut,

@@ -19,7 +19,7 @@
 tasks:
   understand:
     display_name: 任务一 · 代码理解（把登录逻辑写成说明文档）
-    match: [登录逻辑, 调用链, 代码理解, 说明文档]
+    match: [登录逻辑, 调用链, 代码理解, 说明文档, login flow, login logic, call chain, explain the code]
     workspace: ../../samples/1_login_demo
     script: scripts/understand-login.yaml
     deliverable: artifacts/login-flow.md
@@ -42,7 +42,7 @@ tasks:
 
   fix_tests:
     display_name: 任务二 · 测试生成与修复（让失败用例变绿）
-    match: [修复, 失败用例, 补充测试, 缺陷]
+    match: [修复, 失败用例, 补充测试, 缺陷, failing test, fix tests, fix a bug, add tests]
     workspace: ../fixtures/2_bug_fix/demo-app
     script: scripts/fix-session-boundary.yaml
     test_command: ["npm", "test", "--"]
@@ -74,7 +74,7 @@ tasks:
 
   debt_audit:
     display_name: 任务三 · 技术债巡检（纯配置新增的那一类）
-    match: [技术债, 巡检, 遗留标记]
+    match: [技术债, 巡检, 遗留标记, technical debt, debt audit, legacy markers]
     workspace: ../../samples/1_login_demo
     script: scripts/debt-audit.yaml
     deliverable: docs/tech-debt-audit.md

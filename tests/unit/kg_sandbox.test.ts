@@ -100,7 +100,7 @@ describe("Sandbox subprocess isolation", () => {
 
     expect(result.truncated).toBe(true);
     expect(result.stdout.length).toBeLessThan(20_000);
-    expect(result.stdout).toContain("字节采集上限");
+    expect(result.stdout).toContain("Subprocess capture exceeded");
   });
 
   it("applies the capture limit and then maxOutputChars before returning output", async () => {
@@ -111,7 +111,7 @@ describe("Sandbox subprocess isolation", () => {
     const content = String(executed.content);
 
     expect(executed.code).toBe("OK");
-    expect(content).toContain("输出超过");
+    expect(content).toContain("Output clipped to");
     expect(content.length).toBeLessThan(harness.config.sandbox.maxOutputChars + 500);
   });
 });

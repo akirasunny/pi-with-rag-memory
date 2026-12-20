@@ -22,7 +22,7 @@ export function createGitStatusTool(sandbox: Sandbox): ManagedTool {
     },
     async handler({ signal }) {
       const output = await git(sandbox, ["status", "--porcelain=v1"], signal);
-      return output === "" ? "工作区干净：没有任何改动" : output;
+      return output === "" ? "Working tree clean" : output;
     },
   };
 }
@@ -53,18 +53,18 @@ export function createGitDiffTool(sandbox: Sandbox): ManagedTool {
       if (target) sandbox.check(target);
       const argv = ["diff", ...(flag(args, "staged") ? ["--cached"] : []), "--", target ?? "."];
       const output = await git(sandbox, argv, signal);
-      return output === "" ? "没有差异" : output;
+      return output === "" ? "No differences" : output;
     },
   };
 }
 
 async function git(sandbox: Sandbox, argv: string[], signal: AbortSignal | undefined): Promise<string> {
   const result = await sandbox.exec({ argv: ["git", ...argv], signal, timeoutMs: 10_000 });
-  if (result.timed_out) throw new ToolRuntimeError("GIT_TIMEOUT", `git ${argv.join(" ")} 超时被终止`);
+  if (result.timed_out) throw new ToolRuntimeError("GIT_TIMEOUT", `git ${argv.join(" ")} timed out`);
   if (result.exit_code !== 0) {
-    throw new ToolRuntimeError("GIT_FAILED", result.stderr.trim() || `git ${argv.join(" ")} 退出码 ${result.exit_code}`);
+    throw new ToolRuntimeError("GIT_FAILED", result.stderr.trim() || `git ${argv.join(" ")} exited with code ${result.exit_code}`);
   }
   const clip = clipHead(result.stdout, sandbox.rules.maxOutputChars);
-  if (clip.truncated) return `${clip.text}\n[差异超过 ${sandbox.rules.maxOutputChars} 字符，已截断，用 path 参数缩小范围]`;
+  if (clip.truncated) return `${clip.text}\n[Diff clipped to ${sandbox.rules.maxOutputChars} characters. Limit the scope with path.]`;
   return clip.text.trimEnd();
 }

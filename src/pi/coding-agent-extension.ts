@@ -13,15 +13,15 @@ import { renderSystemPrompt, sha256 } from "./prompt-client.js";
  * as ManagedTools and each call goes through the runtime.
  */
 export default function managedRuntimeExtension(pi: ExtensionAPI): void {
-  pi.registerFlag("managed-config", { description: "平台配置文件", type: "string" });
-  pi.registerFlag("managed-dir", { description: "本次打开的仓库目录", type: "string" });
-  pi.registerFlag("managed-task", { description: "任务类型 ID：仓库、决策脚本、预算、审批口径都按 config/tasks.yaml 的条目装配", type: "string" });
-  pi.registerFlag("managed-script", { description: "离线决策脚本 YAML：给了它就不连网关，用于课堂演示与 CI", type: "string" });
-  pi.registerFlag("managed-decider", { description: "决策口径：real（默认，直连 DeepSeek；没设 DEEPSEEK_API_KEY 时按 tasks.yaml 的脚本降级并说破）/ auto（有离线脚本就离线）/ mock（只准离线）", type: "string", default: "real" });
-  pi.registerFlag("managed-roles", { description: "逗号分隔角色", type: "string", default: "maintainer" });
-  pi.registerFlag("managed-user-id", { description: "业务用户 ID", type: "string", default: "trainer-1" });
-  pi.registerFlag("managed-tenant-id", { description: "租户 ID", type: "string", default: "tenant_a" });
-  pi.registerFlag("managed-mode", { description: "plan 或 execute", type: "string", default: "execute" });
+  pi.registerFlag("managed-config", { description: "Platform configuration file", type: "string" });
+  pi.registerFlag("managed-dir", { description: "Workspace directory", type: "string" });
+  pi.registerFlag("managed-task", { description: "Task ID selecting workspace, script, budget, and approval policy from config/tasks.yaml", type: "string" });
+  pi.registerFlag("managed-script", { description: "Offline decision script in YAML for demos and CI", type: "string" });
+  pi.registerFlag("managed-decider", { description: "Decider mode: real uses DeepSeek with a reported task-script fallback if DEEPSEEK_API_KEY is missing; auto prefers a script; mock requires a script", type: "string", default: "real" });
+  pi.registerFlag("managed-roles", { description: "Comma-separated roles", type: "string", default: "maintainer" });
+  pi.registerFlag("managed-user-id", { description: "User ID", type: "string", default: "trainer-1" });
+  pi.registerFlag("managed-tenant-id", { description: "Tenant ID", type: "string", default: "tenant_a" });
+  pi.registerFlag("managed-mode", { description: "plan or execute", type: "string", default: "execute" });
 
   let platform: Platform | undefined;
   let context: ExecutionContext | undefined;
@@ -55,13 +55,13 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
       eventType: "decider.selected",
       payload: { label: deciderLabel(selection), ...selection },
     });
-    console.log(`[决策器] ${deciderLabel(selection)} · ${selection.reason}`);
+    console.log(`[Decider] ${deciderLabel(selection)} · ${selection.reason}`);
     decider.registerTo(pi);
     if (!(await pi.setModel(decider.model))) {
       throw new Error(
         decider.kind === "gateway"
-          ? `MODEL_UNAVAILABLE: 先设置 ${platform.config.gateway.apiKeyEnv}（DeepSeek 密钥），或加 --managed-script 用离线脚本`
-          : "MODEL_UNAVAILABLE: 脚本决策器注册失败",
+          ? `MODEL_UNAVAILABLE: set ${platform.config.gateway.apiKeyEnv} for DeepSeek or supply --managed-script for offline decisions`
+          : "MODEL_UNAVAILABLE: failed to register the scripted decider",
       );
     }
     const runContext = executionContext({
@@ -104,8 +104,8 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
       });
     }
     ctx.ui.notify(
-      `受治理的 ${visible.length} 件仓库工具已注册（决策器：${decider.kind}）` +
-        `，任务=${platform.config.task?.id ?? "未指定"} · 仓库=${platform.config.sandbox.root}，trace=${traceId}`,
+      `Registered ${visible.length} governed tools (decider: ${decider.kind})` +
+        ` · task=${platform.config.task?.id ?? "unspecified"} · workspace=${platform.config.sandbox.root} · trace=${traceId}`,
       "info",
     );
 
@@ -226,7 +226,7 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
           eventType: "decider.step",
           payload: { step: deciderSteps, label, source: "pi" },
         });
-        console.log(`[决策器 · 第${deciderSteps}步] ${label}`);
+        console.log(`[Decider · step ${deciderSteps}] ${label}`);
       }
     }
   });

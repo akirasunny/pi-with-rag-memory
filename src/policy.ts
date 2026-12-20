@@ -35,17 +35,17 @@ export class PolicyEngine {
     options: { approvalSatisfied?: boolean } = {},
   ): PolicyDecision {
     if (!this.isVisible(context, tool.metadata.internalName)) {
-      return { action: "deny", code: "TOOL_NOT_VISIBLE", reason: "工具不在当前 Agent 白名单中" };
+      return { action: "deny", code: "TOOL_NOT_VISIBLE", reason: "Tool is outside the agent's allowlist" };
     }
 
     const permissions = this.permissionsFor(context);
     const missing = tool.metadata.permissions.filter((permission) => !permissions.has(permission));
     if (missing.length > 0) {
-      return { action: "deny", code: "RBAC_DENIED", reason: `缺少权限: ${missing.join(", ")}` };
+      return { action: "deny", code: "RBAC_DENIED", reason: `Missing permissions: ${missing.join(", ")}` };
     }
 
     if (context.mode === "plan" && tool.metadata.risk !== "read") {
-      return { action: "deny", code: "PLAN_MODE_DENIED", reason: "plan 模式禁止写操作" };
+      return { action: "deny", code: "PLAN_MODE_DENIED", reason: "Writes are disabled in plan mode" };
     }
 
     if (this.sandbox) {
@@ -64,17 +64,17 @@ export class PolicyEngine {
     // tasks.
     if (this.gate.mode === "none" && tool.metadata.requiresConfirmation) {
       // Record skipped review in its own audit event.
-      return { action: "allow", code: "APPROVAL_GATE_OFF", reason: "本类任务的 approval.gate=none：这件工具的动作不经人工确认，直接执行" };
+      return { action: "allow", code: "APPROVAL_GATE_OFF", reason: "This task uses approval.gate=none. The tool can run without human confirmation." };
     }
     const listedByTask = this.gate.tools.includes(tool.modelName);
     if ((tool.metadata.requiresConfirmation || listedByTask) && !options.approvalSatisfied) {
       return {
         action: "confirm",
         code: "APPROVAL_REQUIRED",
-        reason: listedByTask && !tool.metadata.requiresConfirmation ? "本类任务把这件工具点名进了审批门口" : "该动作必须绑定参数后由人确认",
+        reason: listedByTask && !tool.metadata.requiresConfirmation ? "The task's approval gate explicitly lists this tool" : "Human confirmation is required for these arguments",
       };
     }
 
-    return { action: "allow", code: "OK", reason: "策略检查通过" };
+    return { action: "allow", code: "OK", reason: "Policy checks passed" };
   }
 }

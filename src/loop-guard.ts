@@ -32,19 +32,19 @@ export class LoopGuard {
 
   beforeToolCall(toolName: string, args: Record<string, unknown>): GuardDecision {
     if (Date.now() - this.startedAt >= this.budget.maxDurationMs) {
-      return deny("MAX_DURATION", "Agent Run 已超过总时限");
+      return deny("MAX_DURATION", "Run duration limit exceeded");
     }
     if (this.toolCalls >= this.budget.maxToolCalls) {
-      return deny("MAX_TOOL_CALLS", "工具调用预算已耗尽");
+      return deny("MAX_TOOL_CALLS", "Tool call budget exhausted");
     }
     const signature = `${toolName}:${canonicalJson(args)}`;
     const count = (this.repeatedCalls.get(signature) ?? 0) + 1;
     if (count > this.budget.maxRepeatedCall) {
-      return deny("REPEATED_TOOL_CALL", "检测到相同工具与参数的重复调用");
+      return deny("REPEATED_TOOL_CALL", "Repeated call with identical tool and arguments");
     }
     this.repeatedCalls.set(signature, count);
     this.toolCalls += 1;
-    return { allow: true, code: "OK", reason: "Loop 工具预算通过" };
+    return { allow: true, code: "OK", reason: "Tool call is within budget" };
   }
 
   observeAssistantUsage(input: { totalTokens: number; costUsd: number }): void {
@@ -57,13 +57,13 @@ export class LoopGuard {
   }
 
   shouldStop(pendingApprovalId?: string): StopDecision {
-    if (pendingApprovalId) return stop("AWAITING_APPROVAL", "工具调用正在等待人工审批");
-    if (this.turns >= this.budget.maxTurns) return stop("MAX_TURNS", "Agent Loop 已达到最大轮数");
-    if (this.toolCalls >= this.budget.maxToolCalls) return stop("MAX_TOOL_CALLS", "工具调用预算已耗尽");
-    if (this.totalTokens >= this.budget.maxTotalTokens) return stop("MAX_TOKENS", "Token 预算已耗尽");
-    if (this.costUsd >= this.budget.maxCostUsd) return stop("MAX_COST", "Cost 预算已耗尽");
-    if (Date.now() - this.startedAt >= this.budget.maxDurationMs) return stop("MAX_DURATION", "Agent Run 已超过总时限");
-    return { stop: false, code: "CONTINUE", reason: "预算允许继续" };
+    if (pendingApprovalId) return stop("AWAITING_APPROVAL", "Tool call is awaiting approval");
+    if (this.turns >= this.budget.maxTurns) return stop("MAX_TURNS", "Turn limit reached");
+    if (this.toolCalls >= this.budget.maxToolCalls) return stop("MAX_TOOL_CALLS", "Tool call budget exhausted");
+    if (this.totalTokens >= this.budget.maxTotalTokens) return stop("MAX_TOKENS", "Token budget exhausted");
+    if (this.costUsd >= this.budget.maxCostUsd) return stop("MAX_COST", "Cost budget exhausted");
+    if (Date.now() - this.startedAt >= this.budget.maxDurationMs) return stop("MAX_DURATION", "Run duration limit exceeded");
+    return { stop: false, code: "CONTINUE", reason: "Within budget" };
   }
 
   snapshot(): Record<string, number> {

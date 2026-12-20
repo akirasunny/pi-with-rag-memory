@@ -65,7 +65,7 @@ export async function buildPlatform(options: BuildPlatformOptions = {}): Promise
   const problems = verifyContracts(registry.list());
   if (problems.length > 0) {
     throw new Error(
-      `CONTRACT_SELF_CHECK_FAILED: 工具契约自检未通过\n${problems.map((item) => `  - ${item}`).join("\n")}`,
+      `CONTRACT_SELF_CHECK_FAILED: invalid tool contracts\n${problems.map((item) => `  - ${item}`).join("\n")}`,
     );
   }
   const runtime = new ToolRuntime(

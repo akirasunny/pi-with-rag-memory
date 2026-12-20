@@ -40,13 +40,13 @@ def check_eligible(state: Ticket) -> dict:
         return {
             "status": "rejected",
             "code": "NO_APPROVER_CONFIGURED",
-            "feedback": "这张单没有配审批名单（approvers 为空），谁批都不算数",
+            "feedback": "No eligible reviewers configured (approvers is empty)",
         }
     if not set(approvers) & set(roles):
         return {
             "status": "rejected",
             "code": "NO_ELIGIBLE_APPROVER",
-            "feedback": f"发起人角色 {'、'.join(roles) or '（空）'} 与审批名单 {'、'.join(approvers)} 没有交集，这张单没人有资格批",
+            "feedback": f"Requester roles ({', '.join(roles) or 'none'}) do not match any eligible role ({', '.join(approvers)})",
         }
     return {"status": "awaiting_human", "code": "AWAITING_HUMAN"}
 
@@ -78,16 +78,16 @@ def request_human(state: Ticket) -> dict:
 def check_approver(state: Ticket) -> dict:
     """Require an eligible reviewer distinct from the requester."""
     if state.get("code") not in ("approve", "reject"):
-        return {"status": "rejected", "code": "INVALID_DECISION", "feedback": "答复里 action 既不是 approve 也不是 reject"}
+        return {"status": "rejected", "code": "INVALID_DECISION", "feedback": "Decision action must be approve or reject"}
     if not state.get("decided_by") or state["decided_by"] == state.get("user_id"):
-        return {"status": "rejected", "code": "SELF_APPROVAL_DENIED", "feedback": "审批人不能是发起人自己"}
+        return {"status": "rejected", "code": "SELF_APPROVAL_DENIED", "feedback": "The requester cannot approve their own ticket"}
     approvers = state.get("approvers") or []
     actor_roles = state.get("actor_roles") or []
     if not set(approvers) & set(actor_roles):
         return {
             "status": "rejected",
             "code": "APPROVER_ROLE_DENIED",
-            "feedback": f"审批人角色 {'、'.join(actor_roles) or '（空）'} 不在审批名单 {'、'.join(approvers)} 里",
+            "feedback": f"Reviewer roles ({', '.join(actor_roles) or 'none'}) do not match any eligible role ({', '.join(approvers)})",
         }
     if state["code"] == "reject":
         return {"status": "rejected", "code": "HUMAN_REJECTED"}

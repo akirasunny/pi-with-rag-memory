@@ -107,7 +107,7 @@ renameSync(join(project, oldPath), join(project, newPath));
 instructions(newPath);
 const migrated = agent("test-migration", [...readSources(newPath), call("run_test", {}), { text: "Test run complete." }]);
 const test = executions(migrated).find(row => row.name === "run_test").text;
-assert.ok(test.includes(command(newPath)) && test.includes("退出码 0") && test.includes("Ran 1 test"));
+assert.ok(test.includes(command(newPath)) && test.includes("exit code 0") && test.includes("Ran 1 test"));
 const updated = entry(newPath, "Result: " + test.split("\n")[0] + " | Ran 1 test, OK");
 const update = agent("update", [call("memory_remember", updated)]);
 approve(update);

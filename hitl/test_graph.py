@@ -60,7 +60,7 @@ def test_approver_must_not_be_the_initiator():
     from graph import check_approver
 
     out = check_approver(new_ticket(status="decided", code="approve", decided_by="trainer-1", actor_roles=["maintainer"]))
-    assert out == {"status": "rejected", "code": "SELF_APPROVAL_DENIED", "feedback": "审批人不能是发起人自己"}
+    assert out == {"status": "rejected", "code": "SELF_APPROVAL_DENIED", "feedback": "The requester cannot approve their own ticket"}
 
 
 def test_approver_has_to_be_on_the_roster():

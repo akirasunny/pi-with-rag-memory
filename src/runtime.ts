@@ -75,7 +75,7 @@ export class ToolRuntime {
     try {
       tool = this.registry.getByModelName(request.modelName);
     } catch {
-      return this.reject(request, "TOOL_NOT_FOUND", "没有注册该工具");
+      return this.reject(request, "TOOL_NOT_FOUND", "Tool is not registered");
     }
 
     let validatedArgs: Record<string, unknown>;
@@ -84,7 +84,7 @@ export class ToolRuntime {
     } catch (error) {
       // Check field names, types, and bounds. Include the expected contract so the model can correct the
       // rejected field.
-      const detail = error instanceof Error ? error.message : "参数校验失败";
+      const detail = error instanceof Error ? error.message : "Argument validation failed";
       return this.reject(
         request,
         "INVALID_ARGUMENT",
@@ -204,7 +204,7 @@ export class ToolRuntime {
         block: true as const,
         code,
         message,
-        reason: `${code}: ${message}${approvalId ? `（审批单 ${approvalId}）` : ""}`,
+        reason: `${code}: ${message}${approvalId ? ` (approval ${approvalId})` : ""}`,
         ...(terminate ? { terminate: true } : {}),
       };
     };
@@ -219,14 +219,14 @@ export class ToolRuntime {
     if (ticket.status === "rejected") {
       // Reject immediately when the graph finds no eligible requester role.
       this.store.closeApproval(approvalId, ticket.code);
-      return block(ticket.code, ticket.feedback ?? "没有合格的审批人");
+      return block(ticket.code, ticket.feedback ?? "No eligible reviewer");
     }
 
     // Print the ticket ID to stderr so the reviewer can respond from a second terminal.
     process.stderr.write(
-      `等待人工审批：单号 ${approvalId} · 工具 ${request.modelName} · 仓库 ${request.context.workspace ?? "未知"}\n` +
-      `  另一个终端先看队列：approvals tickets\n` +
-      `  再答复：approvals decide ${approvalId} --decision approve --actor <审批人> --roles <角色>\n`,
+      `Awaiting approval ${approvalId} · tool ${request.modelName} · workspace ${request.context.workspace ?? "unknown"}\n` +
+      `  In another terminal, list tickets with approvals tickets\n` +
+      `  Respond with approvals decide ${approvalId} --decision approve --actor <reviewer> --roles <roles>\n`,
     );
 
     const verdict = await this.waitForVerdict(approvalId);
@@ -237,7 +237,7 @@ export class ToolRuntime {
     }
     if (verdict.status !== "approved") {
       this.store.decideQuietly(approvalId, "reject", verdict.decidedBy ?? "langgraph");
-      return block(verdict.code, verdict.feedback ?? "人工拒绝了这次写入");
+      return block(verdict.code, verdict.feedback ?? "Reviewer rejected the write");
     }
     this.store.decideQuietly(approvalId, "approve", verdict.decidedBy ?? "langgraph");
     this.settleApproval(request.context.traceId, approvalId);
@@ -267,7 +267,7 @@ export class ToolRuntime {
   ): Promise<HitlVerdict | { error: { code: string; message: string } }> {
     const approval = this.store.getApproval(approvalId);
     const tool = this.registry.getByModelName(request.modelName);
-    if (!approval || !tool) return { error: { code: "APPROVAL_NOT_FOUND", message: "本地审批单或工具定义丢失" } };
+    if (!approval || !tool) return { error: { code: "APPROVAL_NOT_FOUND", message: "Local approval or tool definition is missing" } };
     try {
       const verdict = await this.hitl.openTicket({
         ticketId: approval.id,
@@ -279,7 +279,7 @@ export class ToolRuntime {
         argsDigest: approval.args_digest,
         workspace: request.context.workspace ?? "unknown",
         risk: tool.metadata.risk,
-        reason: "该动作必须绑定参数后由人确认",
+        reason: "Human confirmation is required for these arguments",
       });
       this.store.addTrace({
         traceId: request.context.traceId,
@@ -289,7 +289,7 @@ export class ToolRuntime {
       return verdict;
     } catch (error) {
       const code = error instanceof HitlGatewayError ? error.code : "HITL_UNREACHABLE";
-      return { error: { code, message: error instanceof Error ? error.message : "审批服务不可达" } };
+      return { error: { code, message: error instanceof Error ? error.message : "Approval service is unreachable" } };
     }
   }
 
@@ -305,11 +305,11 @@ export class ToolRuntime {
         if (verdict.status !== "awaiting_human") return verdict;
       } catch (error) {
         const code = error instanceof HitlGatewayError ? error.code : "HITL_UNREACHABLE";
-        return { error: { code, message: error instanceof Error ? error.message : "审批服务不可达" } };
+        return { error: { code, message: error instanceof Error ? error.message : "Approval service is unreachable" } };
       }
       if (Date.now() >= deadline) {
         return {
-          error: { code: "APPROVAL_TIMEOUT", message: `等待人工审批超过 ${this.hitlWaitTimeoutMs} 毫秒，这次调用作废` },
+          error: { code: "APPROVAL_TIMEOUT", message: `Approval timed out after ${this.hitlWaitTimeoutMs} ms. This call has expired.` },
         };
       }
       await new Promise((resolve) => setTimeout(resolve, HITL_POLL_INTERVAL_MS));
@@ -340,11 +340,11 @@ export class ToolRuntime {
   async executeApproval(id: string, suppliedArgs?: Record<string, unknown>): Promise<InvocationResult> {
     const approval = this.store.getApproval(id);
     if (!approval || approval.status !== "approved") {
-      return failure("APPROVAL_NOT_EXECUTABLE", "审批不存在、已过期或已被消费");
+      return failure("APPROVAL_NOT_EXECUTABLE", "Approval is missing, expired, or already consumed");
     }
     const context = JSON.parse(approval.context_json) as ExecutionContext;
     if (this.workspace && context.workspace !== this.workspace) {
-      return failure("APPROVAL_BINDING_MISMATCH", "请在提交审批的项目中执行");
+      return failure("APPROVAL_BINDING_MISMATCH", "Execute in the workspace where approval was requested");
     }
     const storedArgs = JSON.parse(approval.args_json) as Record<string, unknown>;
     const args = suppliedArgs ?? storedArgs;
@@ -356,9 +356,9 @@ export class ToolRuntime {
       args,
     });
     if (expected !== approval.args_digest || canonicalJson(args) !== canonicalJson(storedArgs)) {
-      return failure("APPROVAL_BINDING_MISMATCH", "工具参数已变化，旧审批失效");
+      return failure("APPROVAL_BINDING_MISMATCH", "Tool arguments changed after approval");
     }
-    if (!this.store.claimApproval(id)) return failure("APPROVAL_NOT_EXECUTABLE", "审批已被其他执行者占用");
+    if (!this.store.claimApproval(id)) return failure("APPROVAL_NOT_EXECUTABLE", "Another executor has already claimed this approval");
 
     let tool: RegisteredTool;
     let validatedArgs: Record<string, unknown>;
@@ -367,7 +367,7 @@ export class ToolRuntime {
       validatedArgs = validateArgs(tool, approval.tool_call_id, args);
     } catch (error) {
       this.store.finishApproval(id, "failed", "INVALID_ARGUMENT");
-      return failure("INVALID_ARGUMENT", error instanceof Error ? error.message : "参数校验失败");
+      return failure("INVALID_ARGUMENT", error instanceof Error ? error.message : "Argument validation failed");
     }
     // Validate arguments loaded from the approval database and recheck policy. Approval applies only to
     // the specified operation and path.
@@ -510,7 +510,7 @@ export class ToolRuntime {
     }
 
     const code = lastError instanceof ToolRuntimeError ? lastError.code : "TOOL_EXECUTION_FAILED";
-    const message = lastError instanceof Error ? lastError.message : "工具执行失败";
+    const message = lastError instanceof Error ? lastError.message : "Tool execution failed";
     this.store.addAudit({
       eventType: "tool_execution",
       context: prepared.context,
@@ -580,7 +580,7 @@ async function runWithDeadline<T>(
       controller.abort();
       // A timeout leaves the outcome unknown. executePrepared decides whether idempotence permits a retry
       // to avoid repeating side effects.
-      reject(new ToolRuntimeError("TOOL_TIMEOUT", "工具执行超时", retryOnTimeout));
+      reject(new ToolRuntimeError("TOOL_TIMEOUT", "Tool execution timed out", retryOnTimeout));
     }, timeoutMs);
   });
   try {
@@ -622,7 +622,7 @@ export function redact(value: unknown, configured: string[] = []): unknown {
 
 function validateArgs(tool: RegisteredTool, id: string, args: Record<string, unknown>): Record<string, unknown> {
   if (tool.metadata.strictArguments && !Check(tool.metadata.parameters, args)) {
-    throw new Error("参数不符合工具的原始 JSON 类型或边界");
+    throw new Error("Arguments violate the tool's JSON types or bounds");
   }
   return validateToolArguments(toolToPi(tool), callToPi(id, tool.modelName, args)) as Record<string, unknown>;
 }

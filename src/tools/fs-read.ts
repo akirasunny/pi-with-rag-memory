@@ -53,13 +53,13 @@ export function createReadFileTool(sandbox: Sandbox): ManagedTool {
       const absolutePath = sandbox.check(text(args, "path"));
       const buffer = await readFile(absolutePath);
       if (isBinary(buffer)) {
-        throw new ToolRuntimeError("BINARY_FILE", `${args.path} 含 NUL 字节，按二进制处理，read_file 不读`);
+        throw new ToolRuntimeError("BINARY_FILE", `${args.path} contains a NUL byte and cannot be read as text`);
       }
 
       const allLines = buffer.toString("utf8").split("\n");
       const start = integer(args, "offset", 1) - 1;
       if (start >= allLines.length) {
-        throw new ToolRuntimeError("OFFSET_OUT_OF_RANGE", `offset ${start + 1} 超过文件总行数 ${allLines.length}`);
+        throw new ToolRuntimeError("OFFSET_OUT_OF_RANGE", `offset ${start + 1} exceeds the file's ${allLines.length} lines`);
       }
       const requested = args.limit === undefined ? allLines.length - start : integer(args, "limit", allLines.length);
       const selected = allLines.slice(start, start + Math.max(requested, 0));
@@ -68,8 +68,8 @@ export function createReadFileTool(sandbox: Sandbox): ManagedTool {
       const nextOffset = lastShown < allLines.length ? lastShown + 1 : null;
 
       return [
-        `${rel(sandbox, absolutePath)} · 共 ${allLines.length} 行 · 显示 ${start + 1}-${lastShown}` +
-          (nextOffset ? ` · 续读用 offset=${nextOffset}` : " · 已到文件末尾"),
+        `${rel(sandbox, absolutePath)} · ${allLines.length} lines · showing ${start + 1}-${lastShown}` +
+          (nextOffset ? ` · continue at offset=${nextOffset}` : " · end of file"),
         numbered(clip.lines, start + 1),
       ].join("\n");
     },
@@ -119,7 +119,7 @@ export function createReadDirectoryTool(sandbox: Sandbox): ManagedTool {
       }
       const shown = rel(sandbox, absolutePath) || ".";
       return [
-        `${shown} · ${entries.length} 项` + (entries.length > limit ? ` · 只列出前 ${limit} 条` : ""),
+        `${shown} · ${entries.length} entries` + (entries.length > limit ? ` · showing first ${limit}` : ""),
         ...rows,
       ].join("\n");
     },
@@ -168,8 +168,8 @@ export function createListFilesTool(sandbox: Sandbox): ManagedTool {
         }
       }
       return [
-        `${pattern} · 命中 ${matched.length} 个文件（扫描 ${scanned} 个）` +
-          (matched.length === 0 ? " · 没有匹配，换个 pattern 或放宽 path" : ""),
+        `${pattern} · ${matched.length} matching files (${scanned} scanned)` +
+          (matched.length === 0 ? " · no matches; change pattern or broaden path" : ""),
         ...matched,
       ].join("\n");
     },
@@ -217,7 +217,7 @@ export function createSearchCodeTool(sandbox: Sandbox): ManagedTool {
         const regexp = new RegExp(source, args.ignoreCase === true ? "i" : "");
         tester = (line) => regexp.test(line);
       } catch (error) {
-        throw new ToolRuntimeError("INVALID_PATTERN", error instanceof Error ? error.message : "正则无法编译");
+        throw new ToolRuntimeError("INVALID_PATTERN", error instanceof Error ? error.message : "Invalid regular expression");
       }
       const glob = optionalText(args, "glob");
       const around = integer(args, "context", 0);
@@ -250,9 +250,9 @@ export function createSearchCodeTool(sandbox: Sandbox): ManagedTool {
         }
       }
       return [
-        `${raw} · 命中 ${hits} 处（扫描 ${files} 个文件 / ${formatBytes(bytes)}）` +
-          (hits === 0 ? " · 没有命中，换关键字或用 list_files 先看目录" : "") +
-          (hits >= limit ? " · 已达 limit 上限，缩小 path 或提高 limit" : ""),
+        `${raw} · matches: ${hits} (${files} files scanned / ${formatBytes(bytes)})` +
+          (hits === 0 ? " · no matches; change the keyword or inspect the directory with list_files" : "") +
+          (hits >= limit ? " · limit reached; narrow path or increase limit" : ""),
         ...rows,
       ].join("\n");
     },

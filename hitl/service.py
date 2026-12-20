@@ -88,7 +88,7 @@ async def _snapshot(ticket_id: str) -> JSONResponse:
 
 def _unauthorized(request: Request) -> JSONResponse | None:
     if not API_KEY:
-        return JSONResponse({"code": "SERVER_MISCONFIGURED", "message": "HITL_API_KEY 未设置"}, status_code=503)
+        return JSONResponse({"code": "SERVER_MISCONFIGURED", "message": "HITL_API_KEY is not set"}, status_code=503)
     if request.headers.get("authorization") != f"Bearer {API_KEY}":
         return JSONResponse({"code": "UNAUTHORIZED"}, status_code=401)
     return None
@@ -111,7 +111,7 @@ async def open_ticket(request: Request) -> JSONResponse:
     if existing.values:
         # Reopening a ticket would replay the same thread and overwrite its state.
         return JSONResponse(
-            {"ticket_id": ticket["ticket_id"], "code": "TICKET_ALREADY_OPEN", "message": "同一张审批单不能重复提单"},
+            {"ticket_id": ticket["ticket_id"], "code": "TICKET_ALREADY_OPEN", "message": "This approval ticket has already been submitted"},
             status_code=409,
         )
     async for _ in _graph().astream(ticket, config=config, stream_mode="updates"):
@@ -136,7 +136,7 @@ async def resume_ticket(request: Request) -> JSONResponse:
     waiting = [intr for task in ((await _graph().aget_state(_config(ticket_id))).tasks or []) for intr in task.interrupts]
     if not waiting:
         return JSONResponse(
-            {"ticket_id": ticket_id, "code": "TICKET_NOT_AWAITING_HUMAN", "message": "这张单没有等待中的人工答复"},
+            {"ticket_id": ticket_id, "code": "TICKET_NOT_AWAITING_HUMAN", "message": "This ticket is not awaiting a decision"},
             status_code=409,
         )
     body = await request.json()
@@ -193,6 +193,6 @@ if __name__ == "__main__":
     import uvicorn
 
     if not API_KEY:
-        raise SystemExit("HITL_API_KEY 必须设置：这张图能决定要不要放行一次写操作，不能裸奔")
+        raise SystemExit("Set HITL_API_KEY before starting the approval service")
     print(json.dumps({"host": HOST, "port": PORT, "checkpoint_db": str(DB_PATH)}, ensure_ascii=False))
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")

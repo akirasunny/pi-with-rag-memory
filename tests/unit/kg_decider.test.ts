@@ -34,13 +34,13 @@ steps:
   });
 
   it("rejects missing or empty steps before starting the loop", () => {
-    expect(() => loadDeciderScript(scriptFile("steps: []\n"))).toThrow("非空的 steps");
-    expect(() => loadDeciderScript(scriptFile("something_else: 1\n"))).toThrow("非空的 steps");
+    expect(() => loadDeciderScript(scriptFile("steps: []\n"))).toThrow("nonempty steps");
+    expect(() => loadDeciderScript(scriptFile("something_else: 1\n"))).toThrow("nonempty steps");
   });
 
   it("rejects a step with neither text nor tool calls", () => {
     const steps = loadDeciderScript(scriptFile("steps:\n  - text: 有内容\n  - {}\n"));
-    expect(() => createDecider(config(), steps)).toThrow("至少要有文本或一次工具调用");
+    expect(() => createDecider(config(), steps)).toThrow("requires text or a tool call");
   });
 });
 

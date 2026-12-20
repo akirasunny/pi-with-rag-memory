@@ -107,10 +107,10 @@ describe("Long-term memory (OKF)", () => {
     const { memory } = harness.platform;
     mkdirSync(memory.bundle, { recursive: true });
     symlinkSync(harness.workspace, join(memory.bundle, name));
-    expect(() => memory.remember({ ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" })).toThrow(/符号链接/);
+    expect(() => memory.remember({ ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" })).toThrow(/symlink/i);
     expect(existsSync(join(memory.bundle, LOGIN_CONCEPT.id + ".md"))).toBe(false);
     expect(memory.validate().ok).toBe(false);
-    if (name === "concepts") expect(() => memory.read(LOGIN_CONCEPT.id)).toThrow(/符号链接/);
+    if (name === "concepts") expect(() => memory.read(LOGIN_CONCEPT.id)).toThrow(/symlink/i);
   });
 
   it("collects errors for corrupt concepts, versions, and date groups", () => {
@@ -124,7 +124,7 @@ describe("Long-term memory (OKF)", () => {
     expect(report.ok).toBe(false);
     expect(report.concepts).toBe(2);
     const details = report.errors.join("\n");
-    for (const problem of ["broken.md", "blank", "okf_version", "日期无效", "从新到旧", "缺少条目"]) {
+    for (const problem of ["broken.md", "blank", "okf_version", "Invalid log.md date", "newest first", "Empty date group"]) {
       expect(details).toContain(problem);
     }
   });

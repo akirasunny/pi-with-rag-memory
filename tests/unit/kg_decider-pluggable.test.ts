@@ -71,8 +71,8 @@ describe("P4 decider selection and identity", () => {
     // The evaluator uses degraded to distinguish a live run from a fallback.
     expect(chosen.kind).toBe("scripted");
     expect(chosen.degraded).toBe(true);
-    expect(chosen.reason).toContain(`${apiKeyEnv} 未设置`);
-    expect(chosen.reason).toContain("降级");
+    expect(chosen.reason).toContain(`${apiKeyEnv} is missing`);
+    expect(chosen.reason).toContain("Falling back");
   });
 
   it("AC-5 fails explicitly in real mode without credentials or a fallback script", () => {
@@ -111,15 +111,15 @@ describe("P4 decider selection and identity", () => {
     const steps = traceTypes(harness, result.trace_id, "decider.step");
     expect(selected).toHaveLength(1);
     // Record the inline steps actually used for this run.
-    expect(selected[0]).toMatchObject({ label: "mock:(内联步骤)", kind: "scripted", degraded: false });
+    expect(selected[0]).toMatchObject({ label: "mock:(inline steps)", kind: "scripted", degraded: false });
     expect(steps.map((row) => row.step)).toEqual([1, 2, 3]);
     expect(result.decider.steps).toBe(3);
     // Every displayed step corresponds to a recorded event.
     expect(printed).toEqual([
-      expect.stringMatching(/^\[决策器\] mock:/),
-      expect.stringMatching(/^\[决策器 · 第1步\] mock:/),
-      expect.stringMatching(/^\[决策器 · 第2步\] mock:/),
-      expect.stringMatching(/^\[决策器 · 第3步\] mock:/),
+      expect.stringMatching(/^\[Decider\] mock:/),
+      expect.stringMatching(/^\[Decider · step 1\] mock:/),
+      expect.stringMatching(/^\[Decider · step 2\] mock:/),
+      expect.stringMatching(/^\[Decider · step 3\] mock:/),
     ]);
   });
 

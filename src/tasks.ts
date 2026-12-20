@@ -61,10 +61,10 @@ export function loadTasks(tasksFile: string): TaskConfig[] {
 }
 
 function toTask(tasksFile: string, id: string, raw: RawTask): TaskConfig {
-  if (!raw.display_name) throw new Error(`TASK_FIELD_MISSING: ${id} 缺 display_name（${tasksFile}）`);
-  if (!raw.brief) throw new Error(`TASK_FIELD_MISSING: ${id} 缺 brief（${tasksFile}）`);
+  if (!raw.display_name) throw new Error(`TASK_FIELD_MISSING: ${id} requires display_name (${tasksFile})`);
+  if (!raw.brief) throw new Error(`TASK_FIELD_MISSING: ${id} requires brief (${tasksFile})`);
   if (!Array.isArray(raw.match) || raw.match.length === 0) {
-    throw new Error(`TASK_FIELD_MISSING: ${id} 缺非空的 match 关键词表（${tasksFile}）`);
+    throw new Error(`TASK_FIELD_MISSING: ${id} requires nonempty match keywords (${tasksFile})`);
   }
   const directory = resolve(tasksFile, "..");
   return {
@@ -87,7 +87,7 @@ function toTask(tasksFile: string, id: string, raw: RawTask): TaskConfig {
 function toApproval(id: string, tasksFile: string, raw?: RawTask["approval"]): TaskApproval {
   if (!raw) return {};
   if (raw.via !== undefined && raw.via !== "local" && raw.via !== "http") {
-    throw new Error(`APPROVAL_VIA: ${id} 的 approval.via 只能是 local / http，收到 ${JSON.stringify(raw.via)}（${tasksFile}）`);
+    throw new Error(`APPROVAL_VIA: ${id} requires local or http for approval.via; received ${JSON.stringify(raw.via)} (${tasksFile})`);
   }
   return {
     gate: raw.gate === undefined ? undefined : parseGate(raw.gate),
@@ -109,7 +109,7 @@ function toBudget(id: string, raw: Record<string, number>): Partial<LoopBudgetCo
   const budget: Record<string, number> = {};
   for (const [key, value] of Object.entries(raw)) {
     const target = BUDGET_KEYS[key];
-    if (!target) throw new Error(`TASK_BUDGET_UNKNOWN: ${id} 的 budget 里有不认识的键 ${key}`);
+    if (!target) throw new Error(`TASK_BUDGET_UNKNOWN: unknown budget key ${key} for ${id}`);
     budget[target] = value;
   }
   return budget as Partial<LoopBudgetConfig>;
@@ -118,18 +118,19 @@ function toBudget(id: string, raw: Record<string, number>): Partial<LoopBudgetCo
 export function taskById(tasks: TaskConfig[], id: string): TaskConfig {
   const task = tasks.find((item) => item.id === id);
   if (!task) {
-    throw new Error(`TASK_TYPE_UNKNOWN: 配置里没有任务类型 ${id}；已有 ${describeIds(tasks)}`);
+    throw new Error(`TASK_TYPE_UNKNOWN: unknown task ${id}. Available: ${describeIds(tasks)}`);
   }
   return task;
 }
 
 /** The first matching task wins in declaration order. */
 export function matchTask(tasks: TaskConfig[], goal: string): TaskConfig {
-  const task = tasks.find((item) => item.match.some((keyword) => goal.includes(keyword)));
+  const normalizedGoal = goal.toLowerCase();
+  const task = tasks.find((item) => item.match.some((keyword) => normalizedGoal.includes(keyword.toLowerCase())));
   if (!task) {
     throw new Error(
-      `TASK_TYPE_UNMATCHED: 这句话没命中任何任务类型的关键词；已有 ${describeIds(tasks)}。` +
-        `要接这类活儿，在 config/tasks.yaml 给对应条目加关键词，或者加一个新条目。`,
+      `TASK_TYPE_UNMATCHED: no task keyword matched the goal. Available: ${describeIds(tasks)}. ` +
+        `Add a keyword to the appropriate entry in config/tasks.yaml or define a new task.`,
     );
   }
   return task;
@@ -145,7 +146,7 @@ export function resolveTask(
 ): TaskConfig | undefined {
   if (!selector.taskId && !selector.goal) return undefined;
   const tasks = loadTasks(config.tasks.file);
-  if (tasks.length === 0) throw new Error(`TASKS_FILE_EMPTY: ${config.tasks.file} 里没有可用的任务类型`);
+  if (tasks.length === 0) throw new Error(`TASKS_FILE_EMPTY: no task types in ${config.tasks.file}`);
   return selector.taskId ? taskById(tasks, selector.taskId) : matchTask(tasks, selector.goal as string);
 }
 
@@ -177,5 +178,5 @@ export function applyTask(config: PlatformConfig, task: TaskConfig, workspaceOve
 }
 
 function describeIds(tasks: TaskConfig[]): string {
-  return tasks.length === 0 ? "（一份配置都没读到）" : tasks.map((task) => task.id).join(" / ");
+  return tasks.length === 0 ? "(no tasks loaded)" : tasks.map((task) => task.id).join(" / ");
 }
