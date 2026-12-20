@@ -173,6 +173,34 @@ describe("Long-term memory (OKF)", () => {
     expect(bundle.memory).toEqual({ concepts: 1, chars: digest.text.length });
   });
 
+  it.each(["concepts/login-flow", "concepts/登录调用链"])("recalls %s after an English update across sessions", async (id) => {
+    const first = createWorkspaceHarness();
+    const bundle = first.config.memory.bundle;
+    cpSync("memory/okf", bundle, { recursive: true });
+    const original = first.platform.memory.read("concepts/login-flow");
+    expect((await first.invoke("memory_recall", { query: "假数据库" })).content).toContain(original.id);
+    expect(first.platform.memory.digest().text).toContain(`[${original.title}](/${original.id}.md)`);
+
+    // The checked-in entry has an ASCII ID. Exercise a Han ID alongside it in the copy.
+    const entry = { id, type: original.type, title: original.title, tags: original.tags, body: original.body };
+    if (id !== original.id) {
+      expect((await first.approveAndRun("memory_remember", entry)).ok).toBe(true);
+    }
+    const second = createWorkspaceHarness({ memoryBundle: bundle });
+    expect((await second.invoke("memory_recall", { id })).content).toContain(original.body.trim());
+    const description = "Login flow through the in-memory repository.";
+    const update = await second.approveAndRun("memory_remember", { ...entry, description });
+    expect(update.content).toContain(`Updated concept ${id}`);
+
+    const third = createWorkspaceHarness({ memoryBundle: bundle });
+    expect((await third.invoke("memory_recall", { query: "in-memory repository" })).content).toContain(id);
+    expect((await third.invoke("memory_recall", { query: "调用链" })).content).toContain(id);
+    expect((await third.invoke("memory_recall", { id })).content).toContain(original.body.trim());
+    const prompt = await renderSystemPrompt(third.config, third.context(), third.platform.memory);
+    expect(prompt.prompt).toContain(`[${original.title}](/${id}.md) · ${description}`);
+    expect(third.platform.memory.list().map((concept) => concept.id).sort()).toEqual([...new Set([original.id, id])]);
+  });
+
   it("counts only complete digest entries and skips oversized entries", () => {
     const { memory } = createWorkspaceHarness().platform;
     const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };

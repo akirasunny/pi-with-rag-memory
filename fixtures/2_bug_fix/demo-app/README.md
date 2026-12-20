@@ -1,14 +1,13 @@
 # bug-fix-demo
 
-3.7 v2 任务二（测试生成与修复）的样本仓库。
+This fixture is the sample repository for the test generation and repair task (3.7 v2, task 2).
 
-- `src/auth/session-policy.ts` 里有一个真实缺陷：过期判断按「日」做字符串比较
-  （`expiresAt.slice(0, 10) < now.slice(0, 10)`），同一天内的过期不会被判为已过期。
-- `tests/session-boundary.test.ts` 的 3 个用例按「秒级时刻」要求行为，因此失败。
-- 预期：修复前 `node --test` 结果 7 tests / 4 pass / 3 fail；修复后 7 pass。
+`src/auth/session-policy.ts` compares only the date portions of the expiry time and the current time. A session that expires earlier on the same day is therefore still accepted. The tests check the instant before expiry, the exact expiry time, and times after expiry.
 
-运行：
+Run the fixture suite from this directory with Node.js 22.19 or later and the project dependencies installed:
 
 ```bash
-npm test            # 需要本机 node >= 22.19；node_modules 是指向 ../../../harness_agent/node_modules 的软链
+npm test
 ```
+
+The baseline has seven tests. Four pass and three fail. After the repair, all seven should pass.

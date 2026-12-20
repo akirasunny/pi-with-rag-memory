@@ -112,6 +112,21 @@ RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
 
 **Live result.** All eight MiniMax-M4 answers passed. On each generation, both mixed-source answers cited both policy documents. With the source filter applied, the English answer cited the Chinese policy and the Chinese answer cited the English policy. All four answers changed from 30 to 20 minutes after reindexing. The [recorded run](../demos/rag/bilingual/results.json) contains the answers, citation snippets, traces, and rankings for both generations. The regression suites passed (148 TypeScript, 25 HITL, and 5 RAG tests), as did the TypeScript check.
 
+### 4.4 — Fixtures, replay scripts, and persisted memory
+
+| Surface | Localization decision |
+|---|---|
+| Bug-fix app and task JSON | Translated the fixture README and verified its test counts. The Chinese goals exercise task routing, and the Chinese test names identify failures in the baseline output. |
+| `fix-session-boundary.yaml` | Translated the maintainer comment about YAML indentation. The script's tool calls and exact patch text form the repair control. |
+| `understand-login.yaml`, `debt-audit.yaml`, and `demos/reference/` | Retained the search patterns, quoted source, scripted Markdown deliverables, and Chinese reference write-up for reviewing the original examples. |
+| `rag-session-ttl.yaml` | Retained the compound Chinese question with its recorded citations. Phase 4.1 supplies the paired English query and expected evidence. |
+| `context-three-reads.yaml`, `contract-retry.yaml`, `decider-override.yaml`, and `status-only.yaml` | Retained the replay turns alongside their tool arguments. They exercise context compression, invalid-argument recovery, script selection, and tool registration. |
+| TypeScript and Python test inputs | Retained Chinese routing goals, search needles, matching assertions, and mixed-script tokenizer examples. Added a memory regression for English keyword recall after updating a Chinese entry. |
+
+**Repair verification.** The offline `fix_tests` evaluation stopped at its first `run_test` approval. The report recorded one approval and no audited write to `src/auth/session-policy.ts`. A separate check copied that evaluation workspace and ran the fixture suite before and after applying the exact YAML edit. The original code failed at expiry, one millisecond after expiry, and later on the same day (4 passed, 3 failed). The patched copy passed all seven tests. The fixture test files matched the tracked inputs byte for byte.
+
+**Memory verification.** The tracked bundle stores the Chinese title `登录调用链` under the ASCII ID `concepts/login-flow`. The regression copies that bundle and also exercises an explicitly seeded Han ID, `concepts/登录调用链`. For each ID it reads the Chinese body, approves an English description update, and opens a fresh session. Both Chinese and English keyword recall find the updated entry, and the rendered prompt links its Chinese title to the same ID with the English description.
+
 ## Phase 5 — Review compatibility separately
 
 Keep error codes, configuration keys, and tool identifiers stable throughout Phases 1–4. This includes names such as `MEMORY_NOT_FOUND`, `memory.enabled`, and `rag_query`, plus their references in scripts, tests, and prompts. Any proposed rename requires a separate compatibility decision covering consumers, aliases, stored data, and migration tests.

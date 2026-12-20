@@ -21,8 +21,8 @@ steps:
         args:
           path: src/auth/session-policy.ts
           edits:
-            # oldText 要与文件逐字一致，所以从函数签名那一行起写：
-            # 块标量按第一行的缩进定基线，后面两行多出来的两个空格才会被保留下来。
+            # Start at the function signature so the YAML block preserves the body indentation
+            # and oldText matches the source exactly.
             - oldText: |-
                 export function isSessionExpired(session: ExpiringSession, now: Date): boolean {
                   const expiresOn = session.expiresAt.slice(0, 10);
