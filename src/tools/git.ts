@@ -9,7 +9,7 @@ export function createGitStatusTool(sandbox: Sandbox): ManagedTool {
   return {
     metadata: {
       internalName: "git_status",
-      description: "查看工作区的改动清单（git status --porcelain）。动手前先拍一张，收工前再拍一张，用来确认只改了计划内的文件。",
+      description: "Show workspace changes with git status --porcelain. Check before and after editing to verify that only the intended files changed.",
       version: "2.0.0",
       parameters: Type.Object({}, { additionalProperties: false }),
       risk: "read",
@@ -31,12 +31,12 @@ export function createGitDiffTool(sandbox: Sandbox): ManagedTool {
   return {
     metadata: {
       internalName: "git_diff",
-      description: "查看改动的具体内容。默认对比工作区与暂存区，staged 为 true 时对比暂存区与 HEAD，path 用来只看某个文件。",
+      description: "Show the diff between the working tree and index. Set staged to compare the index with HEAD, or supply path to narrow the diff.",
       version: "2.0.0",
       parameters: Type.Object(
         {
-          staged: Type.Optional(Type.Boolean({ description: "true 时看已暂存的改动" })),
-          path: Type.Optional(Type.String({ description: "只看这个文件或目录，相对工作区根目录", minLength: 1 })),
+          staged: Type.Optional(Type.Boolean({ description: "Show staged changes when true" })),
+          path: Type.Optional(Type.String({ description: "Restrict the diff to this workspace-relative file or directory", minLength: 1 })),
         },
         { additionalProperties: false },
       ),

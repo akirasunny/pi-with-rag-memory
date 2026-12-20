@@ -26,11 +26,11 @@ function variablesFor(config: PlatformConfig, context: ExecutionContext): Record
     user_id: context.userId,
     agent_name: context.agentName,
     // Use the selected task's brief and deliverable. Without a task, defer to the goal.
-    task_name: task ? `${task.id}（${task.displayName}）` : "未指定",
+    task_name: task ? `${task.id} (${task.displayName})` : "unspecified",
     task_brief: task
       ? task.brief.trimEnd()
-      : "任务给出的交付路径与结构要求优先于上面的习惯做法。",
-    deliverable: task?.deliverable ?? "以目标里写明的路径为准。",
+      : "Follow the output path and structure specified in the goal.",
+    deliverable: task?.deliverable ?? "Use the path specified in the goal.",
   };
 }
 
@@ -60,8 +60,8 @@ function withMemoryDigest(config: PlatformConfig, base: PromptBundle, memory?: O
   const digest = memory.digest(config.memory.recallLimit, config.memory.recallChars);
   if (digest.text === "") return { ...base, memory: { concepts: 0, chars: 0 } };
   const prompt =
-    `${base.prompt}\n\n## 长期记忆（OKF 知识包）\n\n` +
-    `下面是跨 Run 累积的概念，开工前先当既有事实读；与仓库当前代码冲突时以代码为准，并更新对应概念。\n\n` +
+    `${base.prompt}\n\n## Long-term memory index (OKF)\n\n` +
+    `Review these concepts from previous runs before starting. If the current code contradicts an entry, follow the code and update the concept.\n\n` +
     digest.text;
   return { ...base, prompt, contentHash: sha256(prompt), memory: { concepts: digest.concepts, chars: digest.chars } };
 }

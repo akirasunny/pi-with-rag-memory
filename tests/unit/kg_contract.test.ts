@@ -30,7 +30,7 @@ describe("Schema bounds in tool contracts", () => {
     const help = String(tooMany.content);
     expect(help).toContain("limit");
     expect(help).toContain("≤ 2000");
-    expect(help).toContain("只改上面点名的字段");
+    expect(help).toContain("Correct only the named field");
     // An out-of-range read produces only a policy_decision and never opens the file.
     expect(auditCodes(harness, traceId)).toEqual(["policy_decision:read_file:INVALID_ARGUMENT"]);
   });
@@ -57,7 +57,7 @@ describe("Semantic tool contract rules", () => {
     const denied = await harness.invoke("read_file", { path: absolute }, { traceId });
 
     expect(denied).toMatchObject({ ok: false, code: "CONTRACT_PATH_MUST_BE_RELATIVE" });
-    expect(String(denied.content)).toContain("相对工作区根目录");
+    expect(String(denied.content)).toContain("relative to the workspace root");
     expect(auditCodes(harness, traceId)).toEqual(["policy_decision:read_file:CONTRACT_PATH_MUST_BE_RELATIVE"]);
   });
 

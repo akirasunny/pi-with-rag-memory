@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
-PROMPT_TEMPLATE = """你是知识库助手。
-规则：
-1. 只能依据下面的证据回答，不允许使用证据之外的知识。
-2. 每条结论后面用 [编号] 标出它来自哪条证据。
-3. 用问题的语言简洁回答：英文提问用英文，中文提问用中文，即使证据来自另一种语言。来源和引用编号保持原样。
-4. 只回答所问的事实；证据不够时，用问题的语言说明依据不足。
+PROMPT_TEMPLATE = """You are a knowledge base assistant.
+Use only the evidence below. Cite each claim with the number of its supporting passage, for example [1].
+Answer concisely in the language of the question, even when the evidence is in another language.
+Preserve source names and citation numbers. Answer only the fact requested.
+If the evidence is insufficient, say so in the language of the question.
 
-证据：
+Evidence:
 {context}
 
-问题：{question}
+Question: {question}
 """
 
 
 def label(hit_or_node) -> str:
     node = getattr(hit_or_node, "node", hit_or_node)
-    head = node.metadata.get("heading") or "(正文)"
+    head = node.metadata.get("heading") or "(body)"
     return f"{node.metadata.get('file_path', '?')} § {head}"
 
 
@@ -27,7 +26,7 @@ def assemble(hits, max_chars: int | None = None) -> str:
     parts = []
     for i, hit in enumerate(hits, 1):
         text = hit.node.text.strip()
-        parts.append(f"[{i}] 来源：{label(hit)}\n{text}")
+        parts.append(f"[{i}] Source: {label(hit)}\n{text}")
     context = "\n\n".join(parts)
     if max_chars is not None and len(context) > max_chars:
         context = context[:max_chars]

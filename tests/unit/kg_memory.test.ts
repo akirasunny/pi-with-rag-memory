@@ -164,7 +164,7 @@ describe("Long-term memory (OKF)", () => {
     await harness.approveAndRun("memory_remember", LOGIN_CONCEPT);
 
     const bundle = await renderSystemPrompt(harness.config, harness.context(), harness.platform.memory);
-    expect(bundle.prompt).toContain("## 长期记忆（OKF 知识包）");
+    expect(bundle.prompt).toContain("## Long-term memory index (OKF)");
     expect(bundle.prompt).toContain("登录调用链");
     expect(bundle.prompt).toContain("/concepts/login-flow.md");
     const digest = harness.platform.memory.digest();

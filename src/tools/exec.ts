@@ -18,14 +18,14 @@ export function createRunCommandTool(sandbox: Sandbox, config: PlatformConfig): 
     metadata: {
       internalName: "run_command",
       description:
-        "在工作区根目录执行一条 shell 命令。子进程环境已剔除密钥类变量，超时会被终止。需要人工审批后才执行，能不用它就不要用它。",
+        "Run a shell command at the workspace root. The subprocess excludes credential variables and is terminated on timeout. Human approval is required. Prefer a more specific tool when possible.",
       version: "2.0.0",
       parameters: Type.Object(
         {
-          command: Type.String({ description: "要执行的 shell 命令", minLength: 1 }),
+          command: Type.String({ description: "Shell command to execute", minLength: 1 }),
           timeout: Type.Optional(
             Type.Number({
-              description: `本次执行的超时秒数，只能是 1-${commandTimeoutSeconds(config)} 之间的秒数`,
+              description: `Timeout in seconds, from 1 to ${commandTimeoutSeconds(config)}`,
               minimum: 1,
               maximum: commandTimeoutSeconds(config),
             }),
@@ -52,16 +52,16 @@ export function createRunTestTool(sandbox: Sandbox, config: PlatformConfig): Man
     metadata: {
       internalName: "run_test",
       description:
-        "跑工作区配置好的测试命令。不带 test_file 时跑全量，带 test_file 时把它作为参数追加过去。修复循环里以这条命令的退出码为准，不要凭读代码断言测试通过。",
+        "Run the workspace's configured test command. Omit test_file for the full suite or supply it to run one file. Use the exit code to determine whether the repair succeeded.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           test_file: Type.Optional(
-            Type.String({ description: "只跑这个测试文件，相对工作区根目录", minLength: 1 }),
+            Type.String({ description: "Run only this test file, specified relative to the workspace root", minLength: 1 }),
           ),
           timeout: Type.Optional(
             Type.Number({
-              description: `本次执行的超时秒数，只能是 1-${commandTimeoutSeconds(config)} 之间的秒数`,
+              description: `Timeout in seconds, from 1 to ${commandTimeoutSeconds(config)}`,
               minimum: 1,
               maximum: commandTimeoutSeconds(config),
             }),

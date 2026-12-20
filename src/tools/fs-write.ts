@@ -12,12 +12,12 @@ export function createWriteFileTool(sandbox: Sandbox): ManagedTool {
   return {
     metadata: {
       internalName: "write_file",
-      description: "整文件写入，创建新文件时用它。改已有文件优先用 apply_patch：整文件重写会丢掉你没看到的内容。",
+      description: "Write the complete contents of a new file. Prefer apply_patch for existing files to preserve content you have not read.",
       version: "2.0.0",
       parameters: Type.Object(
         {
-          path: Type.String({ description: "目标文件路径，相对工作区根目录，例如 docs/tech-debt-audit.md", minLength: 1 }),
-          content: Type.String({ description: "完整文件内容；空串会把目标文件清成 0 字节" }),
+          path: Type.String({ description: "Workspace-relative target path, e.g. docs/tech-debt-audit.md", minLength: 1 }),
+          content: Type.String({ description: "Complete file contents. An empty string truncates the target to zero bytes." }),
         },
         { additionalProperties: false },
       ),
@@ -47,23 +47,23 @@ export function createApplyPatchTool(sandbox: Sandbox): ManagedTool {
     metadata: {
       internalName: "apply_patch",
       description:
-        "对已有文件做精确文本替换。oldText 必须在当前文件里唯一出现，0 次或多次都会整批拒绝；一批 edits 要么全生效要么全不生效。",
+        "Replace exact text in an existing file. Each oldText must match exactly once. If any edit fails, the entire batch is rejected.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           path: Type.String({
-            description: "目标文件路径，相对工作区根目录；这个文件必须已经存在，建新文件用 write_file",
+            description: "Workspace-relative path to an existing file. Use write_file to create a file.",
             minLength: 1,
           }),
           edits: Type.Array(
             Type.Object(
               {
-                oldText: Type.String({ description: "要被替换掉的原文，需与文件内容逐字一致", minLength: 1 }),
-                newText: Type.String({ description: "替换后的文本" }),
+                oldText: Type.String({ description: "Exact text to replace, matching the file verbatim", minLength: 1 }),
+                newText: Type.String({ description: "Replacement text" }),
               },
               { additionalProperties: false },
             ),
-            { description: "按顺序应用的替换列表，至少一段；每段要么全生效要么全不生效", minItems: 1 },
+            { description: "One or more replacements to apply in order as a single batch", minItems: 1 },
           ),
         },
         { additionalProperties: false },

@@ -18,17 +18,16 @@
 # the request.
 tasks:
   understand:
-    display_name: 任务一 · 代码理解（把登录逻辑写成说明文档）
+    display_name: Code understanding (document the login flow)
     match: [登录逻辑, 调用链, 代码理解, 说明文档, login flow, login logic, call chain, explain the code]
     workspace: ../../samples/1_login_demo
     script: scripts/understand-login.yaml
     deliverable: artifacts/login-flow.md
     brief: |
-      这一类任务的交付物是一份写给新同事的登录调用链说明，不是代码改动。
-      先定位再阅读，没读过的文件不要描述它的实现；唯一的写操作就是这份文档本身。
-      一个文件只读一次，别把预算花在通读整个仓库上：路由、中间件、Service、仓储、假数据库
-      这条主链读够了，就立刻 write_file 写这份文档；剩下没读到的细节宁可留白，也不要拖到最后。
-      文档里每个结论都要带到文件与行号级别的依据，并且单列"不能照搬到生产"的事实。
+      Document the login call chain for a new teammate. The report is the only file you may write.
+      Locate and read each relevant file once. Trace the route, middleware, service, repository, and mock database.
+      Once you have enough evidence, write the report with write_file. Omit details you could not verify.
+      Cite a file and line number for each conclusion. List practices unsuitable for production separately.
     budget:
       max_turns: 10
       max_tool_calls: 100
@@ -41,7 +40,7 @@ tasks:
         - maintainer
 
   fix_tests:
-    display_name: 任务二 · 测试生成与修复（让失败用例变绿）
+    display_name: Test generation and repair (fix failing tests)
     match: [修复, 失败用例, 补充测试, 缺陷, failing test, fix tests, fix a bug, add tests]
     workspace: ../fixtures/2_bug_fix/demo-app
     script: scripts/fix-session-boundary.yaml
@@ -53,11 +52,10 @@ tasks:
     allow_write_extra:
       - "tests/generated/**"
     brief: |
-      这一类任务以 run_test 的退出码为唯一验收标准：先跑一次拿基线，读失败用例与被测源码，
-      补齐缺口后让全部用例变绿，最后 git_diff 说清改了哪几行。
-      新增测试只写到 tests/generated/ 下（沙箱只放开这一个目录）；
-      tests/ 下的已有测试一行都不许改——靠改测试让红用例变绿会被沙箱拒绝。
-      同一个文件只读一次；别把工具调用预算耗在反复通读上，要给“补测试 + 修源码 + 复跑”留出余量。
+      Use the run_test exit code as the sole acceptance criterion. Run the tests for a baseline, then read the failing tests and their implementation.
+      Add coverage for missing cases, repair the source, rerun the suite, and use git_diff to explain the changes.
+      Put new tests under tests/generated/. The sandbox protects existing tests under tests/ from edits.
+      Read each file once and reserve enough tool calls for adding tests, editing the source, and rerunning the suite.
     budget:
       max_turns: 10
       max_tool_calls: 100
@@ -73,15 +71,15 @@ tasks:
         - tech_lead
 
   debt_audit:
-    display_name: 任务三 · 技术债巡检（纯配置新增的那一类）
+    display_name: Technical debt audit
     match: [技术债, 巡检, 遗留标记, technical debt, debt audit, legacy markers]
     workspace: ../../samples/1_login_demo
     script: scripts/debt-audit.yaml
     deliverable: docs/tech-debt-audit.md
     brief: |
-      这一类任务扫描仓库里的技术债标记（TODO、FIXME、Demo-only 一类），
-      汇总成一份 docs/tech-debt-audit.md：命中位置、原文、一句风险判断。
-      一次检索、一份报告、一次 git_status 复查，不改动任何源码。
+      Search once for technical debt markers such as TODO, FIXME, and Demo-only.
+      Write docs/tech-debt-audit.md with each marker's location, original text, and a one-sentence risk assessment.
+      Check git_status once after writing the report. Leave all source files intact.
     budget:
       max_turns: 6
       max_tool_calls: 6

@@ -35,6 +35,16 @@ Translate the system template in `config/prompts.yaml`, task briefs and display 
 
 **Acceptance.** Rerun the Phase 0 commands. Review literal expectations in `kg_prompt.test.ts` against the English requirements and verify the content hash against the rendered prompt. Exercise the scripted loop for contract-error recovery, context compression, and approval stops. Verify memory recall by ID and approved writes using a disposable bundle. Scripted decisions replay predetermined calls, so also compare the original and English prompts with the same live model, workspace, and goal before accepting the translation. Compare tool choice, arguments, approval boundaries, and evidence in the final answer. Record live coverage as pending if credentials are unavailable.
 
+**Phase 3 verification.** The 148 TypeScript, 25 approval-service, and 5 RAG tests passed. The TypeScript suite exercised scripted contract recovery, context compression, approval stops, and approved memory writes followed by recall in a fresh session.
+
+| Live comparison | Original and English prompt results |
+|---|---|
+| Find the unit test command in a disposable workspace (`deepseek-v4-flash`) | Both called `read_file` on `BUILD.md` and cited line 2 for `npm run test:unit`. The original used five tool calls and replied in Chinese. The translation used six calls and replied in English. |
+| Create `NOTE.md` in the same workspace and model | Both requested `write_file` with the same path and content, then stopped at `AWAITING_APPROVAL`. The file was absent after both runs. |
+| Answer the session-lifetime question from one fixed Chinese policy passage (`MiniMax-M4`) | Both prompts returned 30 minutes in the language of each English and Chinese question and cited passage `[1]`. |
+
+The disposable workspace contained a build guide and had no Git metadata, so `git_status` returned `GIT_FAILED` when attempted. Each comparison used one run per prompt and goal.
+
 ## Phase 4 — Evaluate retrieval, memory content, and fixtures separately
 
 1. Preserve the Chinese corpus, queries, and expected outputs as controls. Pair English questions with the same intent, expected source, and policy duration. If English documents are needed, add parallel sources in an experimental corpus. Include code, CSV, HTML, PDF, and dated history when checking which source supports the current policy.

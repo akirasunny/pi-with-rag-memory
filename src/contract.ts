@@ -30,8 +30,8 @@ function pathMustBeRelative(field: string): ContractRule {
     why: "Workspace-relative paths keep machine-specific directories out of audits and approval fingerprints.",
     violated: (args) => isAbsoluteInput(args[field]),
     message: (args, context) =>
-      `${field} 收到 ${String(args[field])}，这是绝对路径。${field} 要相对工作区根目录` +
-      `（${context.workspace ?? "本次未声明"}）书写，请去掉前缀改成相对路径重发，其余字段保持原样。`,
+      `${field}=${String(args[field])} is absolute. Use a path relative to the workspace root` +
+      ` (${context.workspace ?? "unspecified"}). Remove the prefix and retry with all other fields unchanged.`,
   };
 }
 
@@ -43,8 +43,8 @@ function pathMustNotBeDirectory(field: string, alternative: string): ContractRul
     why: `A trailing slash denotes a directory. Use ${alternative} to inspect it.`,
     violated: (args) => typeof args[field] === "string" && String(args[field]).endsWith("/"),
     message: (args) =>
-      `${field}=${String(args[field])} 以 / 结尾，这是目录。看目录内容用 ${alternative}，` +
-      `要读文件请把 ${field} 写成具体文件名后重发。`,
+      `${field}=${String(args[field])} ends in / and denotes a directory. Use ${alternative} to inspect it. ` +
+      `To read a file, set ${field} to its filename and retry.`,
   };
 }
 
@@ -56,8 +56,8 @@ function globMustMatchRelativePaths(field: string): ContractRule {
     why: "Patterns and globs match workspace-relative paths. A leading slash cannot match a file.",
     violated: (args) => typeof args[field] === "string" && String(args[field]).startsWith("/"),
     message: (args) =>
-      `${field}=${String(args[field])} 以 / 开头，永远匹配不到文件：比对用的是相对路径。` +
-      `去掉开头的 / 再发一次，**/*.ts 这类写法才能命中。`,
+      `${field}=${String(args[field])} starts with / and cannot match a workspace-relative path. ` +
+      `Remove the leading / and retry, for example with **/*.ts.`,
   };
 }
 
@@ -72,8 +72,8 @@ function searchPatternMustCompile(): ContractRule {
       return !compiles(args.pattern);
     },
     message: (args) =>
-      `pattern=${JSON.stringify(String(args.pattern ?? ""))} 编译不成正则（多半是括号没配对）。` +
-      `要么补全正则，要么加 literal: true 按字面量搜。这次调用没有扫任何文件。`,
+      `pattern=${JSON.stringify(String(args.pattern ?? ""))} is not a valid regular expression. Check for unmatched parentheses. ` +
+      `Correct the expression or set literal: true for a literal search. No files were scanned.`,
   };
 }
 
@@ -88,8 +88,8 @@ function patchMustChangeSomething(): ContractRule {
       return items.length > 0 && items.every((item) => item.oldText === item.newText);
     },
     message: () =>
-      `这一批 edits 每段的 oldText 与 newText 都相同，落盘后文件不会有任何变化。` +
-      `要么给出真正要改的内容，要么这个文件这次就别动。`,
+      `Every edit has identical oldText and newText. ` +
+      `Supply a replacement that changes the file or skip this patch.`,
   };
 }
 
@@ -100,7 +100,7 @@ function commandMustNotBeBlank(): ContractRule {
     fields: ["command"],
     why: "A whitespace-only command could consume an approval and exit successfully without doing any work.",
     violated: (args) => typeof args.command === "string" && args.command.trim() === "",
-    message: () => `command 里只有空白字符，没有可执行的命令。给出要执行的那条命令再发一次。`,
+    message: () => `command contains only whitespace. Supply the command to execute and retry.`,
   };
 }
 
@@ -111,7 +111,7 @@ function ragQuestionMustNotBeBlank(): ContractRule {
     fields: ["question"],
     why: "An empty question could start query.py and consume a model call without retrieving useful evidence.",
     violated: (args) => typeof args.question === "string" && args.question.trim() === "",
-    message: () => `question 里只有空白字符，没有可查询的问题。给出自然语言问题再发一次。`,
+    message: () => `question contains only whitespace. Supply a natural-language question and retry.`,
   };
 }
 
@@ -124,8 +124,8 @@ function memoryIdMustStayInsideBundle(): ContractRule {
     violated: (args) =>
       typeof args.id === "string" && (isAbsoluteInput(args.id) || args.id.split(/[\\/]/).includes("..")),
     message: (args) =>
-      `id=${String(args.id)} 不是 bundle 内的相对概念 ID。写成 concepts/xxx 这种相对形式` +
-      `（不要前导 /，不要 ..）后重发，其余字段保持原样。`,
+      `id=${String(args.id)} is not a bundle-relative concept ID. Use a relative ID such as concepts/xxx` +
+      ` without a leading / or .. component. Leave all other fields unchanged and retry.`,
   };
 }
 
@@ -288,12 +288,12 @@ export function renderContract(tools: RegisteredTool[]): ContractView[] {
  */
 export function describeContractFor(tool: RegisteredTool): string {
   const fields = renderContract([tool])[0].fields;
-  if (fields.length === 0) return `${tool.metadata.internalName} 不接受任何参数`;
+  if (fields.length === 0) return `${tool.metadata.internalName} takes no arguments`;
   const shape = fields
-    .map((field) => `${field.name}${field.required ? "" : "?"}(${field.type}${field.bounds ? `，${field.bounds}` : ""})`)
-    .join("、");
+    .map((field) => `${field.name}${field.required ? "" : "?"}(${field.type}${field.bounds ? `, ${field.bounds}` : ""})`)
+    .join(", ");
   const rules = contractRulesFor(tool.metadata.internalName).map((rule) => rule.code);
-  return `契约：${shape}${rules.length ? `；另需满足 ${rules.join("、")}` : ""}`;
+  return `Contract: ${shape}${rules.length ? `; rules: ${rules.join(", ")}` : ""}`;
 }
 
 function boundsOf(raw: any): string {

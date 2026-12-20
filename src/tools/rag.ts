@@ -35,37 +35,37 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
     metadata: {
       internalName: "rag_query",
       description:
-        "查询外部 RAG 知识库（BGE 向量 + BM25 关键词混合检索），返回「答案 + 引用来源追溯」。" +
-        "答案只依据命中的文档片段生成，每条结论都带 [编号]，编号对应 citations 里的同一条来源。" +
-        "需要事实依据、追溯出处时用它的返回，不要凭印象编。查不到会明确说明。",
+        "Query the external RAG knowledge base using BGE vector and BM25 keyword search. Returns an answer and its source citations. " +
+        "Each claim is grounded in retrieved passages and cites the corresponding numbered entry in citations. " +
+        "Use the results for facts and provenance. The tool reports when evidence is unavailable.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           question: Type.String({
-            description: "要查询的自然语言问题，例如「会话的有效期是多少分钟？」",
+            description: "Natural-language question, e.g. 会话的有效期是多少分钟？",
             minLength: 1,
           }),
           mode: Type.Optional(
             Type.String({
-              description: "检索方式：hybrid（默认，向量+BM25 融合）/ vector（仅向量）/ bm25（仅关键词）",
+              description: "Retrieval mode: hybrid (default, fuses vector and keyword rankings), vector, or bm25",
               enum: ["hybrid", "vector", "bm25"],
             }),
           ),
           top_k: Type.Optional(
             Type.Integer({
-              description: `最终返回的证据条数，默认 ${rag.defaultTopK}，上限 20`,
+              description: `Maximum passages to return (default: ${rag.defaultTopK}, maximum: 20)`,
               minimum: 1,
               maximum: 20,
             }),
           ),
           doc_type: Type.Optional(
             Type.String({
-              description: "元数据过滤，只看某一类来源：doc / code / web / table / pdf",
+              description: "Restrict evidence to one document type: doc, code, web, table, or pdf",
               enum: ["doc", "code", "web", "table", "pdf"],
             }),
           ),
           no_llm: Type.Optional(
-            Type.Boolean({ description: "true 时只召回证据、不调生成模型（离线或省调用时用）" }),
+            Type.Boolean({ description: "Return evidence without generating an answer (useful offline or to avoid a model call)" }),
           ),
         },
         { additionalProperties: false },

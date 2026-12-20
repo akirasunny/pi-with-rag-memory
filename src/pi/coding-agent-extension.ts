@@ -85,7 +85,7 @@ export default function managedRuntimeExtension(pi: ExtensionAPI): void {
         label: tool.metadata.internalName,
         description: tool.metadata.description,
         promptSnippet: `${tool.metadata.internalName}（${tool.metadata.risk}）`,
-        promptGuidelines: [`${tool.modelName} 的调用必须服从 Runtime 的权限、审批与预算结果。`],
+        promptGuidelines: [`Respect runtime permission, approval, and budget decisions when calling ${tool.modelName}.`],
         parameters: tool.metadata.parameters,
         executionMode: tool.metadata.executionMode,
         async execute(toolCallId, params) {

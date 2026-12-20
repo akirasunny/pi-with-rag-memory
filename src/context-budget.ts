@@ -104,13 +104,13 @@ export function summarizeStep(index: number, step: RenderableMessage[]): string 
     const args = canonicalArgs(call?.arguments ?? call?.args);
     const text = textOf(result?.content);
     const code = resultError(result) ? String(result?.code ?? "ERROR") : "OK";
-    return `${name}(${args}) → ${code} · ${lineCount(text)} 行 / ${text.length} 字符`;
+    return `${name}(${args}) → ${code} · ${lineCount(text)} lines / ${text.length} chars`;
   };
 
   const head = calls.length > 0 ? calls : results.map(() => undefined);
   const parts = head.map((call, position) => label(call, results[position]));
   const lines = step.reduce((total, message) => total + lineCount(textOf(message.content)), 0);
-  return `第${index}步 ${parts.join("；") || "无工具调用"} · 该步共 ${lines} 行已从上下文移出`;
+  return `Step ${index}: ${parts.join("; ") || "no tool calls"} · ${lines} lines omitted`;
 }
 
 function resultError(result: RenderableMessage | undefined): boolean {
@@ -125,9 +125,9 @@ function summaryMessage(summaries: string[]): RenderableMessage {
   return {
     role: "user",
     content:
-      `[上下文压缩] 下面 ${summaries.length} 步的逐字内容不在本轮上下文里，只留一行摘要：\n` +
+      `[Context compressed] Summaries of ${summaries.length} earlier steps:\n` +
       summaries.map((line) => `  ${line}`).join("\n") +
-      `\n需要重看某一步的原文：照抄摘要里的工具名与参数重新调用；不要凭摘要描述实现细节下结论。`,
+      `\nRepeat the recorded tool call with the same arguments to read its output. Base implementation claims on the original text.`,
     timestamp: 0,
   };
 }

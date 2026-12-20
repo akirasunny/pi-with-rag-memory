@@ -88,7 +88,7 @@ export class ToolRuntime {
       return this.reject(
         request,
         "INVALID_ARGUMENT",
-        `${detail}\n${describeContractFor(tool)}\n只改上面点名的字段，其余字段保持原样；同一份参数重发会被判成 REPEATED_TOOL_CALL。`,
+        `${detail}\n${describeContractFor(tool)}\nCorrect only the named field and leave the others unchanged. Resending identical arguments counts toward REPEATED_TOOL_CALL.`,
       );
     }
 

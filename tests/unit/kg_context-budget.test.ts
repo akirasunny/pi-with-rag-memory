@@ -60,17 +60,18 @@ describe("Context rendering and retention of recent steps", () => {
     // System, user, one summary, then the assistant and toolResult for each of the two recent steps.
     expect(roles).toEqual(["system", "user", "user", "assistant", "toolResult", "assistant", "toolResult"]);
     const summary = String(rendered.messages[2].content);
-    expect(summary.split("\n").filter((line) => line.trim().startsWith("第"))).toHaveLength(3);
+    expect(summary).toMatch(/^\[Context compressed\]/);
+    expect(summary.split("\n").filter((line) => line.trim().startsWith("Step "))).toHaveLength(3);
     expect(rendered.stats.chars_after).toBeLessThan(rendered.stats.chars_before);
   });
 
   it("Include tool name, arguments, result code, line count, and character count for replay.", () => {
     const line = summarizeStep(3, step(3, "1| a\n2| b\n3| c"));
 
-    expect(line).toBe("第3步 read_file(path=src/f3.ts) → OK · 3 行 / 14 字符 · 该步共 4 行已从上下文移出");
+    expect(line).toBe("Step 3: read_file(path=src/f3.ts) → OK · 3 lines / 14 chars · 4 lines omitted");
     const summary = String(renderContext(conversation(5, 40), rules).messages[2].content);
-    expect(summary).toContain("照抄摘要里的工具名与参数重新调用");
-    expect(summary).toContain("不要凭摘要描述实现细节下结论");
+    expect(summary).toContain("Repeat the recorded tool call with the same arguments");
+    expect(summary).toContain("Base implementation claims on the original text");
   });
 
   it("preserves the system prompt and user goal verbatim", () => {

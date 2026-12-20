@@ -14,8 +14,9 @@ describe("Local prompt rendering", () => {
     const bundle = await renderSystemPrompt(harness.config, harness.context());
     expect(bundle.source).toBe("local");
     expect(bundle.version).toBe("v1");
-    expect(bundle.prompt).toContain("你是 codebase-agent，代表 trainer-1 在租户 tenant_a");
-    expect(bundle.prompt).toContain("run_command 需要人工审批");
+    expect(bundle.prompt).toContain("You are codebase-agent, working on behalf of trainer-1 in a code repository for tenant tenant_a");
+    expect(bundle.prompt).toContain("run_command requires human approval");
+    expect(bundle.prompt).toContain("[Context compressed]");
   });
 
   it("computes contentHash as the SHA-256 of the rendered prompt", async () => {

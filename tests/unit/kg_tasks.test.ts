@@ -153,16 +153,16 @@ describe("P1 task configuration", () => {
     expect(allowed.code).toBe("APPROVAL_REQUIRED");
 
     const bundle = await renderSystemPrompt(harness.config, harness.context());
-    expect(bundle.prompt).toContain("任务类型：fix_tests");
+    expect(bundle.prompt).toContain("Task type: fix_tests");
     expect(bundle.prompt).toContain("src/auth/session-policy.ts");
-    expect(bundle.prompt).toContain("run_test 的退出码为唯一验收标准");
+    expect(bundle.prompt).toContain("Use the run_test exit code as the sole acceptance criterion");
 
     // Without a task, this section uses the generic prompt text.
     const plain = createWorkspaceHarness();
     expect(plain.config.task).toBeUndefined();
     const plainBundle = await renderSystemPrompt(plain.config, plain.context());
-    expect(plainBundle.prompt).toContain("任务类型：未指定");
-    expect(plainBundle.prompt).toContain("交付路径与结构要求");
+    expect(plainBundle.prompt).toContain("Task type: unspecified");
+    expect(plainBundle.prompt).toContain("output path and structure specified in the goal");
   });
 });
 
