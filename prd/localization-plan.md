@@ -68,6 +68,20 @@ The first pair reproduces the Phase 0 questions verbatim. The second keeps the C
 
 For the later 20-minute experiment, change the expected **current login** duration only in the experimental copy. Keep the original controls pinned here. For opposite-language-only login queries, the existing English fixture at `demos/rag/bilingual/session-policy.html` already supplies the parallel policy; the bilingual runner copies it into its temporary corpus. The baseline needs no additional English documents.
 
+### 4.2 — Fixed-index query comparison
+
+Run the [control runner](../rag/localization_control.py) from the repository root with the embedding model cached locally.
+
+```bash
+HF_HUB_OFFLINE=1 RAG_EMBED_MODEL=BAAI/bge-small-zh-v1.5 rag/.venv/bin/python rag/localization_control.py --output prd/localization-query-rankings.json
+```
+
+The runner builds both indexes in a temporary store from corpus tree `bdc964763a23676a7c51258d5a12dc028b922c18`. Both languages use the same 36 chunks, 384-token chunk size, zero overlap, tokenizer version 2, and no document filter. Each mode returns five hits. Hybrid retrieval uses 20 candidates per retriever, equal weights, and an RRF constant of 60. Answer generation is disabled.
+
+The [recorded rankings](localization-query-rankings.json) contain 180 hits across six query pairs and three retrieval modes, with scores, chunk identifiers, and the evidence targets for each fact. The login-duration control reproduced the Phase 0 rebuilt index's top-five order in all six language and mode combinations. File hashes in the active store matched before and after the run.
+
+### 4.3 — Bilingual answer acceptance command
+
 ```bash
 RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
   rag/.venv/bin/python rag/bilingual_demo.py --output /tmp/rag-bilingual.json
