@@ -80,14 +80,37 @@ The runner builds both indexes in a temporary store from corpus tree `bdc964763a
 
 The [recorded rankings](localization-query-rankings.json) contain 180 hits across six query pairs and three retrieval modes, with scores, chunk identifiers, and the evidence targets for each fact. The login-duration control reproduced the Phase 0 rebuilt index's top-five order in all six language and mode combinations. File hashes in the active store matched before and after the run.
 
-### 4.3 — Bilingual answer acceptance command
+### 4.3 — Retrieval quality and bilingual answers
+
+Each cell gives the first rank (1–5) containing a Phase 4.1 evidence passage. A dash means the required passage was absent from the top five. Both languages used the same 30-minute index. Compound questions have a row for each required fact.
+
+| Question and required fact | Vector ZH | Vector EN | BM25 ZH | BM25 EN | Hybrid ZH | Hybrid EN |
+|---|---:|---:|---:|---:|---:|---:|
+| Login duration | 1 | 2 | 4 | 3 | 1 | 1 |
+| Login duration and boundary — duration | 2 | 2 | — | 2 | 2 | 1 |
+| Login duration and boundary — boundary | 1 | 2 | — | 2 | 3 | 1 |
+| Payment duration | 1 | 1 | 1 | — | 1 | 4 |
+| Release 2.4.0 duration | — | 3 | 5 | 5 | 3 | 3 |
+| Incident comparison | 5 | 2 | — | — | — | 3 |
+| Logout draft and implementation — draft | 1 | — | 2 | 4 | 1 | 4 |
+| Logout draft and implementation — implementation | — | 2 | 5 | 3 | 4 | 2 |
+| **Questions with all facts in top five (of six)** | **4** | **5** | **4** | **4** | **5** | **6** |
+
+The standalone login question is the only pair with Phase 0 history. Its first supporting passage had the same rank on the Phase 0 active index, the Phase 0 rebuild, and the Phase 4.2 index for each language and mode. The other rows compare the Chinese control and its English counterpart. The [ranked chunks](localization-query-rankings.json) show where the evidence moved:
+
+- English BM25 lost the payment evidence. Code, a testing guide, and a logout request filled its top five. Vector placed the payment policy first, and hybrid recovered it at rank four.
+- For logout, English vector returned the implementation and four passages from the October request, missing the draft PDF. Chinese vector ranked the PDF first and omitted the implementation. Hybrid covered both facts in both languages.
+- For the historical incident, BM25 retrieved the incident heading in both languages but missed the investigation passage containing the old comparison. Chinese vector placed that passage fifth. Chinese hybrid retained the heading, symptoms, and fix, losing the investigation. English hybrid retained it at rank three.
+- For the release question, Chinese vector found the release heading first but missed the section stating the duration. For the compound login question, Chinese BM25 returned related material including the old incident and FAQ. Neither authoritative login passage made its top five. Hybrid recovered the required passages for both questions.
+
+The live acceptance run uses a separate two-document corpus and the multilingual model. It checks the answer language, duration, citation numbers, and quoted duration against the source for mixed and opposite-language-only retrieval.
 
 ```bash
 RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
-  rag/.venv/bin/python rag/bilingual_demo.py --output /tmp/rag-bilingual.json
+  rag/.venv/bin/python rag/bilingual_demo.py --output /tmp/pi-localization-43.json
 ```
 
-**Acceptance.** Retain the original corpus and active store until the comparison passes. Report baseline and candidate ranks side by side, confirm original-language citations support the answers, and rerun the regression commands. Regenerate only demo artifacts intended to document the newly verified behavior.
+**Live result.** All eight MiniMax-M4 answers passed. On each generation, both mixed-source answers cited both policy documents. With the source filter applied, the English answer cited the Chinese policy and the Chinese answer cited the English policy. All four answers changed from 30 to 20 minutes after reindexing. The [recorded run](../demos/rag/bilingual/results.json) contains the answers, citation snippets, traces, and rankings for both generations. The regression suites passed (148 TypeScript, 25 HITL, and 5 RAG tests), as did the TypeScript check.
 
 ## Phase 5 — Review compatibility separately
 
