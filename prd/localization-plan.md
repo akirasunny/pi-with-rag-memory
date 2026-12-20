@@ -52,6 +52,22 @@ The disposable workspace contained a build guide and had no Git metadata, so `gi
 3. Compare vector, BM25, and hybrid top-five results with generation disabled first. Record the rank of the first authoritative source and whether it appears in the top five for each query. Investigate lost baseline hits by language and mode. Then run the bilingual acceptance command below with provider access. Require correct cited answers for both languages, including opposite-language-only sources, before and after the policy changes from 30 to 20 minutes.
 4. Review `fixtures/2_bug_fix/`, `config/scripts/`, `demos/reference/`, and test inputs case by case. Keep Chinese tokenizer terms, search needles, patch context, and expected evidence together. Add an English case where it demonstrates new coverage. Run `npm run cli -- eval --case fix_tests` and check the deliverable and test outcome. Treat `memory/okf/` as persisted project data. Use a copy to check existing Chinese concept IDs, keyword recall, digest rendering, and read/update behavior across runs.
 
+### 4.1 — Bilingual query controls
+
+The [query pairs and expected evidence](localization-query-pairs.json) apply to the tracked 30-minute corpus at the Phase 0 tree revision. Each pair shares one list of required facts across both languages. For each fact, a hit qualifies when its corpus-relative path and passage text both match one of the listed alternatives. The CSV example uses the row text produced by the existing document loader. For a compound question, record coverage for each required fact separately.
+
+The first pair reproduces the Phase 0 questions verbatim. The second keeps the Chinese question from `config/scripts/rag-session-ttl.yaml` and pairs it with an English question that asks for both the duration and the expiry boundary. The script's recorded answer and citations remain the offline replay control. The shorter README example, `会话的有效期是多少分钟？`, has the English counterpart “How many minutes is a session valid for?” Both omit the session type. Keep them as exploratory queries without a single expected duration: the CSV distinguishes login, payment, anonymous browsing, and remember-me tokens.
+
+| Source | How to interpret a hit |
+|---|---|
+| `docs/session-rules.md`, `app/session.py` | Current login policy and implementation. These are the authoritative targets used in Phase 0. `app/config.py` names an optional override and points to the implementation for the default. |
+| `tables/session-matrix.csv`, `docs/payment-session.md` | Match the service and session type in the same row or passage. The payment duration is 5 minutes. The login row corroborates the 30-minute policy. |
+| `docs/faq.md`, `docs/testing-guide.md` | Troubleshooting and test guidance corroborate parts of the policy. Keep these distinct from the authoritative targets when comparing ranks to Phase 0. |
+| `web/release-notes-2.4.0.html`, `history/2026-09-12-expiry-bug.md` | The release records a 30-minute lifetime and the corrected boundary. The incident's investigation describes the earlier inclusive comparison. Use the document date and section to distinguish the bug from the fix. |
+| `pdf/PRD-login-2.5.0.pdf`, `history/2026-10-06-logout-request.md`, `app/auth.py` | The PDF and request describe intended logout behavior. The implementation shows what happens now. A question asking for both requires evidence for both. |
+
+For the later 20-minute experiment, change the expected **current login** duration only in the experimental copy. Keep the original controls pinned here. For opposite-language-only login queries, the existing English fixture at `demos/rag/bilingual/session-policy.html` already supplies the parallel policy; the bilingual runner copies it into its temporary corpus. The baseline needs no additional English documents.
+
 ```bash
 RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
   rag/.venv/bin/python rag/bilingual_demo.py --output /tmp/rag-bilingual.json
