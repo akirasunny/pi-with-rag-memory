@@ -154,3 +154,24 @@ The audit found no compatibility rename to implement. These steps require no cor
 git grep -cIP '\p{Han}' b261e95 -- . ':!demos/**' ':!prd/**' ':!fixtures/**' |
   awk -F: '{lines += $NF} END {print NR " files, " lines " matching lines"}'
 ```
+
+### 5.4 — Final scoped review
+
+The scoped localization work is complete at `937da22`. The tracked-text scan counted **372 matching lines in 46 files**, down from 384 in 49 at `b261e95`. Six test-label lines, five OKF writer lines, and one model-facing example account for the full reduction. No new production Han matches appeared. Reproduce the final inventory with:
+
+```bash
+git grep -cIP '\p{Han}' 937da22 -- . ':!demos/**' ':!prd/**' ':!fixtures/**'
+```
+
+| Remaining surface | Files | Lines | Reason to retain |
+|---|---:|---:|---|
+| `config/` | 9 | 69 | Chinese task aliases and scripted turns, tool inputs, and expected deliverables support routing and offline replay. |
+| `rag/corpus/` | 11 | 119 | Original evidence supplies source-language passages and citations. The corpus PDF is binary and counted separately in the Phase 5 audit. |
+| RAG loaders, query code, and evaluation runners | 6 | 21 | CSV wording and whole-file headings feed the index. Examples, exact update strings, and evidence regexes exercise retrieval. The paired `(正文)` fallback in `query.py` and `compare.py` labels results with missing headings. |
+| `tests/unit/`, `hitl/test_*.py`, and `rag/tests/` | 15 | 121 | Bilingual inputs and assertions cover routing, recall, tokenization, approvals, and replay. |
+| `memory/okf/` | 3 | 12 | Existing concept content, links, index, and log history are persisted project data. |
+| `artifacts/` | 2 | 30 | Archived evaluation reports preserve the wording observed in those runs. |
+
+**Compatibility.** The Phase 5 source diff is confined to OKF writer prose and titleless-log handling in `src/memory.ts`, plus the example in the `rag_query` parameter description. Tool IDs, argument keys, error codes, and configuration keys retained their spellings. Comparing Git trees confirmed that `rag/`, `config/`, `memory/okf/`, and `artifacts/` match the audit baseline.
+
+**Verification.** All 182 regression tests passed (152 TypeScript, 25 HITL, and 5 RAG), and the TypeScript check passed. Phase 5.3 exercised index links, prior log history, Chinese recall, and digest rendering on disposable bundles. Live model evidence comes from Phase 5.2: DeepSeek selected `rag_query` for explicit knowledge-base requests in both languages before and after the example translation, and all eight governed citation checks passed. Phase 5.4 did not repeat provider calls. The earlier Chinese hybrid incident query still has a recorded top-five evidence miss. Deployment-specific gateway prompts and third-party consumers remain outside the verified scope.

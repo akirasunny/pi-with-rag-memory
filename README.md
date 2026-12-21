@@ -1,4 +1,4 @@
-# pi-rag-memory
+# pi-with-rag-memory
 
 A TypeScript codebase agent built on pi. Give it a repository and a goal, and it can inspect files, propose edits, run tests, and report what it found. Each tool call goes through argument validation, role permissions, and the applicable approval policy. SQLite stores the audit trail so you can trace an answer back to the actions that produced it.
 
