@@ -116,6 +116,21 @@ npm run cli -- --dir . invoke rag_query \
 
 Remove `"no_llm":true` and its preceding comma to request a cited answer. The backend reads `MINIMAX_CN_API_KEY` from `~/.hermes/.env`. Embedding and generation models can be selected independently. After changing the corpus or embedding model, publish a new generation with `rag/.venv/bin/python rag/ingest.py --overwrite`. See the [RAG guide](rag/README.md) for configuration details.
 
+### English and Chinese support
+
+You can ask the same policy question in English (“How many minutes is a login session valid for?”) or Chinese (“登录会话的有效期是多少分钟？”). With answer generation enabled, `rag_query` answers in the language of the question and cites the original passages, even when the evidence is in the other language.
+
+After setting up the RAG environment above, run these commands from the checkout root to build a separate multilingual index. Keep both variables exported in the shell that starts the agent so it queries the same store with the same embedding model.
+
+```bash
+export RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+export RAG_STORE_DIR="$PWD/rag/.cache/multilingual-index"
+rag/.venv/bin/python rag/ingest.py --overwrite
+npm run cli -- --dir . invoke rag_query '{"question":"登录会话的有效期是多少分钟？"}'
+```
+
+The example uses the MiniMax credential described above. For retrieval only, add `"no_llm":true` to the query arguments. Run `unset RAG_EMBED_MODEL RAG_STORE_DIR` to return to the default index. [Bilingual retrieval guide](rag/README.md#english-and-chinese-retrieval)
+
 ## Tests and scripts
 
 The table records the most recent full regression run. To set up the separate approval-service test environment:
