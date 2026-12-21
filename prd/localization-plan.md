@@ -132,3 +132,5 @@ RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
 Keep error codes, configuration keys, and tool identifiers stable throughout Phases 1–4. This includes names such as `MEMORY_NOT_FOUND`, `memory.enabled`, and `rag_query`, plus their references in scripts, tests, and prompts. Any proposed rename requires a separate compatibility decision covering consumers, aliases, stored data, and migration tests.
 
 Close the localization review with a residual Han scan. Account for remaining strings by purpose, including bilingual inputs, historical reports, and original source quotations. Record the regression results and any unverified live scenarios alongside the review.
+
+The [Phase 5 compatibility audit](localization-compatibility-audit.md) records the baseline comparison, residual literals, affected consumers, and regression results at the end of Phase 4.
