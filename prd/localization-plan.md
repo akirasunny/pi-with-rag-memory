@@ -134,3 +134,23 @@ Keep error codes, configuration keys, and tool identifiers stable throughout Pha
 Close the localization review with a residual Han scan. Account for remaining strings by purpose, including bilingual inputs, historical reports, and original source quotations. Record the regression results and any unverified live scenarios alongside the review.
 
 The [Phase 5 compatibility audit](localization-compatibility-audit.md) records the baseline comparison, residual literals, affected consumers, and regression results at the end of Phase 4.
+
+### Scope decision after the audit
+
+Exclude the top-level `demos/`, `prd/`, and `fixtures/` trees from future translation work and localization acceptance counts. They may still supply test inputs, reference output, and planning records. The full audit remains a historical snapshot. Applying the exclusions to its baseline leaves **384 matching lines in 49 tracked files**. This is an inventory of Chinese text, including intentional bilingual data.
+
+### Suggested implementation order
+
+| Step | Change | Verification |
+|---|---|---|
+| 1. Test display names | Translate the configuration-case and symlink test labels in `tests/unit/kg_memory.test.ts` and the role/audit label in `tests/unit/kg_rag.test.ts`. Preserve the Chinese test inputs and expected values. | Run both suites. Confirm the same cases and assertions pass under the new names. |
+| 2. Model-facing example | In `src/tools/rag.ts`, use an English example for the `rag_query` question parameter. Keep the tool name, schema, and stored query pairs stable. | Compare tool selection and arguments for the same English and Chinese questions before and after the edit. A direct tool invocation checks the handler only. Use the governed bilingual answer checks for citations. |
+| 3. Generated OKF prose | Translate the index introduction, empty-index link label, and default log heading in `src/memory.ts`. Apply the new wording when the writer normally creates or rebuilds these files. Preserve existing log titles and entries, explicit concept IDs, and link targets. | Exercise a new bundle and a copy of the existing bundle. Check creation, update, and deletion of the last concept, then reopen and verify index links, history, Chinese keyword recall, and prompt digest. |
+| 4. Close the scoped review | Run the Phase 0 regression commands and the scoped scan below. Classify remaining hits by use. Retain original routing aliases, replay scripts, corpus text, indexed headings, tokenizer terms, paired evidence, and historical records. | Review any new production match against its consumer. Keep the empty-heading display fallback in `rag/query.py` and `rag/compare.py` paired unless a separate output change checks both consumers. |
+
+The audit found no compatibility rename to implement. These steps require no corpus rebuild, stored-memory migration, or change to error codes, configuration keys, or tool identifiers. Reproduce the scoped count at the audit commit with:
+
+```bash
+git grep -cIP '\p{Han}' b261e95 -- . ':!demos/**' ':!prd/**' ':!fixtures/**' |
+  awk -F: '{lines += $NF} END {print NR " files, " lines " matching lines"}'
+```
