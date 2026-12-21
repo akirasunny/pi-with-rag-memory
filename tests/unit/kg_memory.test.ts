@@ -66,10 +66,11 @@ describe("Long-term memory (OKF)", () => {
 
     const index = readFileSync(join(harness.config.memory.bundle, "index.md"), "utf8");
     expect(index).toContain("okf_version");
+    expect(index).toContain("# Codebase knowledge bundle");
     expect(index).toContain("(/concepts/login-flow.md)");
 
     const log = readFileSync(join(harness.config.memory.bundle, "log.md"), "utf8");
-    expect(log).toMatch(/^#\s+\S+/m);
+    expect(log.startsWith("# Change log\n")).toBe(true);
     expect(log).toMatch(/^##\s+\d{4}-\d{2}-\d{2}\s*$/m);
     expect(log).toContain("**Creation**");
 
@@ -91,6 +92,27 @@ describe("Long-term memory (OKF)", () => {
     expect(log).toMatch(/9999-01-01[\s\S]+\*\*Update\*\*[\s\S]+\*\*Creation\*\*/);
     expect(memory.read(input.id).generatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(memory.validate().errors).toEqual([]);
+  });
+
+  it.each([true, false])("preserves copied log history across writes (has title: %s)", (hasTitle) => {
+    const { memory } = createWorkspaceHarness().platform;
+    cpSync("memory/okf", memory.bundle, { recursive: true });
+    const logPath = join(memory.bundle, "log.md");
+    const log = readFileSync(logPath, "utf8");
+    const [title, ...history] = log.trimEnd().split("\n");
+    if (!hasTitle) writeFileSync(logPath, history.join("\n"));
+    const input = { ...LOGIN_CONCEPT, generatedBy: "codebase-agent/2.0.0" };
+    expect(memory.remember(input).created).toBe(false);
+    memory.delete(input.id);
+
+    const reopened = createWorkspaceHarness({ memoryBundle: memory.bundle }).platform.memory;
+    const updatedLog = readFileSync(logPath, "utf8");
+    expect(updatedLog.startsWith((hasTitle ? title : "# Change log") + "\n")).toBe(true);
+    expect(updatedLog).toContain(history.slice(history.findIndex(line => line.startsWith("* "))).join("\n"));
+    expect(updatedLog).toContain("**Deletion**");
+    expect(readFileSync(join(memory.bundle, "index.md"), "utf8")).toContain("[Change log](/log.md)");
+    expect(reopened.digest().concepts).toBe(0);
+    expect(reopened.validate().ok).toBe(true);
   });
 
   it("rejects invalid concept paths without reading or creating a bundle", () => {
@@ -281,7 +303,7 @@ it("isolates queries, digests, updates, approved writes, and deletions by projec
   expect(readFileSync(join(b.memory.bundle, "log.md"), "utf8")).toContain("**Deletion**");
   const emptyIndex = readFileSync(join(b.memory.bundle, "index.md"), "utf8");
   expect(emptyIndex).not.toContain(id);
-  expect(emptyIndex).toContain("(/log.md)");
+  expect(emptyIndex).toContain("[Change log](/log.md)");
   expect(reopened.store.listAudit()).toContainEqual(expect.objectContaining({
     tool_name: "memory_delete", status: "success",
   }));

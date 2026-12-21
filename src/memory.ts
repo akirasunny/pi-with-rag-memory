@@ -256,11 +256,11 @@ export class OkfMemory {
         return `# ${type}\n\n${rows.join("\n")}`;
       });
     const body = [
-      "# 代码库知识包",
+      "# Codebase knowledge bundle",
       "",
-      "由 codebase-agent 跨 Run 累积维护的 OKF v0.2 记忆。",
+      "The codebase agent maintains this OKF v0.2 project memory across runs.",
       "",
-      ...(sections.length ? sections : ["* [更新日志](/log.md)"]),
+      ...(sections.length ? sections : ["* [Change log](/log.md)"]),
     ].join("\n");
     writeFileSync(join(this.bundle, "index.md"), `---\nokf_version: "0.2"\n---\n\n${body}\n`, "utf8");
   }
@@ -270,11 +270,11 @@ export class OkfMemory {
     const path = join(this.bundle, "log.md");
     const today = new Date().toISOString().slice(0, 10);
     const entry = `* **${action}**: [${title}](/${id}.md)（${type}）`;
-    const existing = existsSync(path) ? readFileSync(path, "utf8") : "# 更新日志\n";
+    const existing = existsSync(path) ? readFileSync(path, "utf8") : "";
     const lines = existing.split("\n");
     const titleIndex = lines.findIndex((line) => /^#\s+\S+/.test(line));
-    const head = titleIndex === -1 ? ["# 更新日志"] : lines.slice(0, titleIndex + 1);
-    const rest = titleIndex === -1 ? [] : lines.slice(titleIndex + 1);
+    const head = titleIndex === -1 ? ["# Change log"] : lines.slice(0, titleIndex + 1);
+    const rest = lines.slice(titleIndex + 1);
     // Insert by date so clock adjustments preserve reverse chronological order.
     const heading = `## ${today}`;
     const position = rest.findIndex((line) => /^##\s+/.test(line) && line.trim() <= heading);
