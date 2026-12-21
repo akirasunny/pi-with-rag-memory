@@ -42,7 +42,7 @@ export function createRagQueryTool(rag: RagConfig, sandbox: Sandbox): ManagedToo
       parameters: Type.Object(
         {
           question: Type.String({
-            description: "Natural-language question, e.g. 会话的有效期是多少分钟？",
+            description: "Natural-language question, e.g. How many minutes is a session valid for?",
             minLength: 1,
           }),
           mode: Type.Optional(

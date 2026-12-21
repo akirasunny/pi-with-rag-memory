@@ -7,7 +7,7 @@ const payload = { ...args, mode: "hybrid", top_k: 5, answer: "30 minutes [1]", l
 const result = { exit_code: 0, signal: null, stdout: JSON.stringify(payload), stderr: "", timed_out: false, truncated: false, duration_ms: 1 };
 
 describe("rag_query governance and backend contract", () => {
-  it.each(["reviewer", "developer", "maintainer"])("%s 可读且有成功审计", async role => {
+  it.each(["reviewer", "developer", "maintainer"])("allows the %s role to query RAG and records a successful audit entry", async role => {
     const h = createWorkspaceHarness();
     vi.spyOn(h.sandbox, "exec").mockResolvedValue(result);
     const response = await h.invoke("rag_query", args, { roles: [role] });

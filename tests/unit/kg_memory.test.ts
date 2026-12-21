@@ -26,10 +26,10 @@ const LOGIN_CONCEPT = {
 
 describe("Long-term memory (OKF)", () => {
   it.each([
-    { name: "省略配置", memory: undefined, enabled: false },
-    { name: "显式关闭", memory: { enabled: false, bundle: "../memory/okf" }, enabled: false },
-    { name: "空知识包", memory: { bundle: "../memory/okf" }, enabled: true },
-  ])("$name 时平台可以启动", async ({ memory, enabled }) => {
+    { name: "the memory configuration is omitted", memory: undefined, enabled: false },
+    { name: "memory is explicitly disabled", memory: { enabled: false, bundle: "../memory/okf" }, enabled: false },
+    { name: "the memory bundle is empty", memory: { bundle: "../memory/okf" }, enabled: true },
+  ])("starts the platform when $name", async ({ memory, enabled }) => {
     const root = mkdtempSync(join(tmpdir(), "pi-memory-config-"));
     const workspace = join(root, "repo");
     const bundle = join(root, "memory", "okf");
@@ -102,7 +102,7 @@ describe("Long-term memory (OKF)", () => {
     expect(existsSync(memory.bundle)).toBe(false);
   });
 
-  it.each(["index.md", "log.md", "concepts"])("写入前检查符号链接 %s", (name) => {
+  it.each(["index.md", "log.md", "concepts"])("rejects a symlink at %s before writing", (name) => {
     const harness = createWorkspaceHarness();
     const { memory } = harness.platform;
     mkdirSync(memory.bundle, { recursive: true });
