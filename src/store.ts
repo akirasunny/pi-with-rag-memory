@@ -252,18 +252,18 @@ export class PlatformStore {
   }
 
   /**
-   * 把审批图给出的终局答复抄回本地这张单，不抛异常：
-   * 图那侧才是"人怎么决定"的权威，这里只保证本地状态不落后于它；真写不进去，执行阶段的 claim 会拦。
+   * Mirror the graph's final decision locally. The graph owns the verdict and the execution claim
+   * prevents execution if the local update failed.
    */
   decideQuietly(id: string, decision: "approve" | "reject", actor: string): void {
     try {
       this.decideApproval(id, decision, actor);
     } catch {
-      // 已经决定过或已过期：本地状态保持原样，由后面的 claim 判定能不能执行。
+      // Leave expired or decided tickets untouched. The claim determines whether execution can proceed.
     }
   }
 
-  /** 审批通道本身出问题（图连不上、没人有资格批）时关掉这张单，不让它永远挂在 pending。 */
+  /** Close the ticket when the graph is unreachable or nobody is eligible to approve it. */
   closeApproval(id: string, errorCode: string): void {
     this.db
       .prepare("UPDATE approvals SET status = 'denied', error_code = ?, decided_at = ? WHERE id = ? AND status = 'pending'")

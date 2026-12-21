@@ -1,9 +1,9 @@
 import type { PlatformStore } from "./store.js";
 
-/** 只有这两件工具会落文件；读得再多也不算交付。 */
+/** Only these two tools write files that count toward delivery. */
 const WRITE_TOOLS = new Set(["write_file", "apply_patch"]);
 
-/** audit_records 里回读要用的那几列。 */
+/** Columns read from audit_records. */
 interface AuditRow {
   id: string;
   event_type: string;
@@ -13,7 +13,7 @@ interface AuditRow {
   input_json: string | null;
 }
 
-/** trace_events 里回读要用的那两列。 */
+/** Columns read from trace_events. */
 interface TraceRow {
   event_type: string;
   payload_json: string;
@@ -24,9 +24,9 @@ export interface DeliverableEvidence {
   tool_name: string;
   path: string;
   code: string;
-  /** 这次写入是否被后面的同名写入盖过：以最后一次成功为准，所以中间的记为 true。 */
+  /** True for a write superseded by a later successful write to the same path. */
   superseded: boolean;
-  /** 上游拦下的那次调用的错误码（按 toolCallId 回填）。写成功的路径上通常为空。 */
+  /** Upstream rejection code joined by toolCallId. Usually absent for successful writes. */
   upstream_reject: string | null;
   approval_id: string | null;
   approved_by: string | null;
@@ -34,29 +34,29 @@ export interface DeliverableEvidence {
 }
 
 export interface DeliverableVerification {
-  /** 这次运行领的是哪类任务；没领任务时是 null。 */
+  /** Task type for this run, or null when none was selected. */
   task: string | null;
   task_label: string | null;
-  /** 这类任务声明的交付物路径（config/tasks.yaml 的 deliverable）。 */
+  /** Expected output path from the task's deliverable field in config/tasks.yaml. */
   expected_path: string | null;
-  /** 这类任务的审批名单（config/tasks.yaml 的 approval.approvers）：谁批的才算数。 */
+  /** Eligible approval roles from the task's approval.approvers. */
   approvers: string[];
-  /** 谁来主事的决策器：mock 还是 real，以及用的哪份脚本。 */
+  /** Selected decider (mock or real) and its script, if any. */
   decider: { kind: string; label: string; script: string | null; degraded: boolean };
-  /** 交付物是否真的被写进去了。只看审计，不看模型自述。 */
+  /** Whether the audit records a successful write of the deliverable. */
   delivered: boolean;
-  /** 模型在最终回答里说交付物存在——这个断言的证据只有它自己，所以单列，不参与 delivered。 */
+  /** Track claims in the final answer separately from verified delivery. */
   model_claims: boolean;
-  /** 说了但没做：模型自述与审计不一致，评估器要的就是这一位。 */
+  /** Flag a delivery claim without a matching audited write. */
   claim_without_evidence: boolean;
   attempts: DeliverableEvidence[];
 }
 
 /**
- * 交付物回读：把"任务声明的交付物"和"审计里成功的写入"对上账。
+ * Match the task's declared output path against successful audited writes.
  *
- * 为什么不看最终回答：最终回答是模型生成的文本，它可以（并且真的发生过）在
- * `PATCH_CONTEXT_NOT_FOUND` 之后写下"复跑全绿"。审计是 Runtime 写的，模型改不动。
+ * A model can report passing tests even after PATCH_CONTEXT_NOT_FOUND. The runtime owns the audit that
+ * establishes whether the write succeeded.
  */
 export function verifyDeliverable(
   store: PlatformStore,
@@ -90,9 +90,8 @@ export function verifyDeliverable(
   const expectedPath = input.task?.deliverable;
   const claimsPath = Boolean(expectedPath) && input.finalAnswer.includes(String(expectedPath));
   /**
-   * 一次"尝试写交付物"在账上有两种样子：真跑过的那次记在 tool_execution，
-   * 被策略拦在门口（等审批、被契约拒）的那次只留下一条 policy_decision。
-   * 两种都要进 attempts——评估器要看的就是"它试了几次、每次卡在哪"，只看跑成功的那次等于没看。
+   * Collect executed writes from tool_execution and blocked attempts from policy_decision. The evaluator
+   * needs each attempt, including approvals and contract rejections.
    */
   const writes = audit
     .filter((row) => (row.event_type === "tool_execution" || row.event_type === "policy_decision") && WRITE_TOOLS.has(row.tool_name))
@@ -138,12 +137,11 @@ function pathOf(row: AuditRow): string {
 }
 
 /**
- * 两条入口共用的那一句人话：CLI 与 pi 扩展点印的是同一条格式，
- * 因为"交付物到底落没落"这件事只有一套判据，换入口不该换说法。
+ * The CLI and pi extension use the same delivery verdict and display format.
  */
 export function deliverableLine(v: DeliverableVerification): string {
   return (
-    `[交付物] ${v.expected_path ?? "(本类任务未声明)"} · 写入 ${v.delivered ? "有账可查" : "无账可查"}` +
-    ` · 模型自述 ${v.model_claims ? "提到" : "未提到"} · 自述无据 ${v.claim_without_evidence ? "是" : "否"}`
+    `[Deliverable] ${v.expected_path ?? "(unspecified)"} · audited write: ${v.delivered ? "yes" : "no"}` +
+    ` · mentioned by model: ${v.model_claims ? "yes" : "no"} · unsupported claim: ${v.claim_without_evidence ? "yes" : "no"}`
   );
 }

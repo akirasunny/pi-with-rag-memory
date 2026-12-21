@@ -46,7 +46,7 @@ describe("LoopGuard public budget seam", () => {
     expect(approvalGuard.shouldStop("approval-1")).toEqual({
       stop: true,
       code: "AWAITING_APPROVAL",
-      reason: "工具调用正在等待人工审批",
+      reason: "Tool call is awaiting approval",
     });
   });
 });
@@ -62,7 +62,8 @@ describe("costUsdOf", () => {
   });
 
   it("prices the tokens itself when the model reports nothing", () => {
-    // faux 决策器只算 token、不算钱：离线跑必须靠折算，MAX_COST 才有机会触发。
+    // The faux decider reports tokens with zero cost. Apply configured rates to exercise MAX_COST
+    // offline.
     expect(
       costUsdOf(
         { input: 1000, output: 500, cacheRead: 200, cacheWrite: 100, cost: { total: 0 } },

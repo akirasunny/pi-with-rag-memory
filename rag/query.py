@@ -1,20 +1,19 @@
-"""查询脚本（服务第二部分）：带参数调用 RAG，混合检索 + 生成带引用的回答。
+"""Query the RAG backend and optionally generate a cited answer.
 
-检索方式（参考 4-4）：
-  hybrid（默认）= BGE 向量 + BM25 关键词各召回 candidate_k 条，RRF 融合取 top_k
-  vector         = 只用 BGE 向量
-  bm25           = 只用 BM25 关键词
+hybrid (default) retrieves candidate_k BGE and BM25 hits per retriever, then
+returns the top_k after reciprocal rank fusion. vector and bm25 run independently.
 
-用法：
+Examples:
   python query.py --question "会话的有效期是多少分钟？"
   python query.py -q "embo-01 的维度" --mode bm25 --top-k 3
-  python query.py -q "..." --no-llm          # 只看召回，不调模型
-  python query.py -q "..." --doc-type code   # 元数据过滤
-  python query.py -q "..." --json            # 机器可读：答案 + 引用来源追溯（供工具/程序调用）
+  python query.py -q "..." --no-llm          # Retrieval only
+  python query.py -q "..." --doc-type code   # Filter by metadata
+  python query.py -q "..." --json            # Machine-readable answer and citations
 
---json 只向 stdout 输出一个 JSON 对象，字段：
-  question / mode / top_k / answer（--no-llm 或 LLM 失败时为 null）/ llm_error（正常时 null）
-  citations[]：{ index, file, heading, score, snippet }，index 与 answer 里的 [编号] 一一对应。
+--json writes a single object to stdout with question, mode, top_k, answer
+(null when generation is skipped or fails), and llm_error (null on success).
+The index in each citations[] entry identifies its numbered reference in the
+answer. Entries also include file, heading, score, and snippet.
 """
 
 from __future__ import annotations
@@ -54,25 +53,25 @@ def retrieve(index, bm25: BM25Retriever, args):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="BGE + BM25 混合检索 RAG 查询")
-    ap.add_argument("--question", "-q", required=True, help="查询问题")
+    ap = argparse.ArgumentParser(description="Query the BGE and BM25 indexes")
+    ap.add_argument("--question", "-q", required=True, help="Question to retrieve evidence for")
     ap.add_argument("--store", type=Path, default=DEFAULT_STORE,
-                    help=f"存储目录（默认 {DEFAULT_STORE}，需先跑 ingest.py）")
+                    help=f"Index directory built by ingest.py (default: {DEFAULT_STORE})")
     ap.add_argument("--mode", choices=["hybrid", "vector", "bm25"],
-                    default="hybrid", help="检索方式（默认 hybrid）")
-    ap.add_argument("--top-k", type=int, default=5, help="最终证据条数（默认 5）")
+                    default="hybrid", help="Retrieval mode (default: hybrid)")
+    ap.add_argument("--top-k", type=int, default=5, help="Maximum passages to return (default: 5)")
     ap.add_argument("--candidate-k", type=int, default=20,
-                    help="混合检索每路候选数（默认 20）")
+                    help="Candidates per retriever in hybrid mode (default: 20)")
     ap.add_argument("--weights", type=str, default="",
-                    help="RRF 权重，如 0.7,0.3（向量,BM25）；默认等权")
+                    help="Vector and BM25 RRF weights, e.g. 0.7,0.3 (default: equal)")
     ap.add_argument("--doc-type", type=str, default="",
-                    help="元数据过滤：doc / code / web / table / pdf")
+                    help="Filter by document type")
     ap.add_argument("--no-llm", action="store_true",
-                    help="只输出召回结果，不调用 LLM 生成")
+                    help="Retrieve evidence without generating an answer")
     ap.add_argument("--show-evidence", action="store_true",
-                    help="打印证据全文（默认只打印来源）")
+                    help="Show passage text alongside source information")
     ap.add_argument("--json", action="store_true", dest="as_json",
-                    help="输出机器可读 JSON（答案 + 引用来源追溯），供程序/工具调用")
+                    help="Print the answer and source citations as JSON")
     args = ap.parse_args()
 
     try:
@@ -87,10 +86,10 @@ def main() -> None:
     if not hits:
         if args.as_json:
             print(json.dumps({"question": args.question, "mode": args.mode, "top_k": args.top_k,
-                              "answer": None, "llm_error": None, "citations": [], "error": "没有召回任何证据。"},
+                              "answer": None, "llm_error": None, "citations": [], "error": "No evidence retrieved."},
                              ensure_ascii=False))
             sys.exit(0)
-        sys.exit("没有召回任何证据。")
+        sys.exit("No evidence retrieved.")
 
     if args.as_json:
         payload = {
@@ -117,7 +116,7 @@ def main() -> None:
                 from rag.llm import ask, build_llm
 
                 answer = ask(build_llm(), prompt)
-            except Exception as exc:  # 保留召回结果，并避免把供应商的原始响应写入审计。
+            except Exception as exc:  # Keep retrieved evidence while excluding the provider's raw response from the audit.
                 payload["llm_error"] = f"Generation provider unavailable ({type(exc).__name__})"
             else:
                 refs = {int(i) for i in re.findall(r"\[(\d+)\]", answer)}
@@ -131,9 +130,9 @@ def main() -> None:
         return
 
     print("=" * 80)
-    print(f"问题：{args.question}  |  模式：{args.mode}  |  top_k：{args.top_k}")
+    print(f"Question: {args.question}  |  Mode: {args.mode}  |  top_k: {args.top_k}")
     print("=" * 80)
-    print("召回证据：")
+    print("Retrieved evidence:")
     for i, hit in enumerate(hits, 1):
         print(f"  [{i}] {label(hit)}  score={hit.score:.4f}")
         if args.show_evidence:
@@ -146,7 +145,7 @@ def main() -> None:
     context = assemble(hits)
     prompt = build_prompt(args.question, context)
     print("\n" + "=" * 80)
-    print("生成回答（MiniMax）：")
+    print("Generated answer (MiniMax):")
     print("=" * 80)
     try:
         from rag.llm import ask, build_llm
@@ -154,8 +153,8 @@ def main() -> None:
         llm = build_llm()
         print(ask(llm, prompt))
     except Exception as exc:
-        print(f"[LLM 调用失败，检索结果不受影响] {exc!r}")
-        print("可用 --no-llm 只看召回，或检查 ~/.hermes/.env 的 MINIMAX_CN_API_KEY。")
+        print(f"[Generation failed; retrieved evidence is available] {exc!r}")
+        print("Use --no-llm for retrieval only, or check MINIMAX_CN_API_KEY in ~/.hermes/.env.")
 
 
 if __name__ == "__main__":

@@ -16,8 +16,8 @@ function scriptFile(body: string): string {
   return path;
 }
 
-describe("离线决策脚本", () => {
-  it("读 steps：一条 = 模型一轮要说的话和要调的工具", () => {
+describe("Offline decision scripts", () => {
+  it("reads each step as one model reply with optional tool calls", () => {
     const steps = loadDeciderScript(
       scriptFile(`
 steps:
@@ -33,19 +33,19 @@ steps:
     expect(steps[1]?.text).toBe("已经看清楚了，收尾。");
   });
 
-  it("steps 缺失或为空直接报错：宁可不开跑，也不跑一个永远不动的 Loop", () => {
-    expect(() => loadDeciderScript(scriptFile("steps: []\n"))).toThrow("非空的 steps");
-    expect(() => loadDeciderScript(scriptFile("something_else: 1\n"))).toThrow("非空的 steps");
+  it("rejects missing or empty steps before starting the loop", () => {
+    expect(() => loadDeciderScript(scriptFile("steps: []\n"))).toThrow("nonempty steps");
+    expect(() => loadDeciderScript(scriptFile("something_else: 1\n"))).toThrow("nonempty steps");
   });
 
-  it("某一步既没文本也没工具调用时，创建决策器就失败", () => {
+  it("rejects a step with neither text nor tool calls", () => {
     const steps = loadDeciderScript(scriptFile("steps:\n  - text: 有内容\n  - {}\n"));
-    expect(() => createDecider(config(), steps)).toThrow("至少要有文本或一次工具调用");
+    expect(() => createDecider(config(), steps)).toThrow("requires text or a tool call");
   });
 });
 
-describe("决策器只有一个切换口", () => {
-  it("给了脚本 → scripted（不联网）；没给 → gateway（DeepSeek 模型名）", () => {
+describe("Decider selection", () => {
+  it("uses the offline provider for scripts and the DeepSeek gateway otherwise", () => {
     const steps = loadDeciderScript(scriptFile("steps:\n  - text: 完成\n"));
     expect(createDecider(config(), steps).kind).toBe("scripted");
 
@@ -55,7 +55,7 @@ describe("决策器只有一个切换口", () => {
     expect(gateway.model.provider).toBe("deepseek");
   });
 
-  it("两条路交出的形状一致：{ models, model, registerTo }，扩展点与自研 Loop 都能接", () => {
+  it("exposes models, model, and registerTo for both entry points", () => {
     const steps = loadDeciderScript(scriptFile("steps:\n  - text: 完成\n"));
     const scripted = createDecider(config(), steps);
     const gateway = createDecider(config());
@@ -69,7 +69,7 @@ describe("决策器只有一个切换口", () => {
     expect(scripted.model.id).toBe("decider");
   });
 
-  it("脚本决策器按真实单价计价：离线排练烧了多少钱，上线后就是多少", () => {
+  it("prices scripted decisions using the live model rates", () => {
     const base = config();
     const scripted = createDecider(base, loadDeciderScript(scriptFile("steps:\n  - text: 完成\n")));
     expect(scripted.model.cost).toEqual({

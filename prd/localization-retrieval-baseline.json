@@ -1,0 +1,439 @@
+{
+  "corpus_tree": "bdc964763a23676a7c51258d5a12dc028b922c18",
+  "model": "BAAI/bge-small-zh-v1.5",
+  "top_k": 5,
+  "candidate_k": 20,
+  "doc_type": null,
+  "weights": [
+    1,
+    1
+  ],
+  "rrf_k": 60,
+  "generation_enabled": false,
+  "versions": {
+    "fastembed": "0.8.1",
+    "jieba": "0.42.1",
+    "rank-bm25": "0.2.2",
+    "llama-index-core": "0.14.25"
+  },
+  "stores": {
+    "active": {
+      "generation": "7ab64cbac6624904808a094ae9087154",
+      "tokenizer_version": 1,
+      "chunks": 36,
+      "queries": {
+        "en": {
+          "question": "What is the validity period of a login session in minutes?",
+          "rankings": {
+            "vector": [
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+                "score": 0.568071
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.566303
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+                "score": 0.563164
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+                "score": 0.555183
+              },
+              {
+                "file": "history/2026-09-12-expiry-bug.md",
+                "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+                "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+                "score": 0.553756
+              }
+            ],
+            "bm25": [
+              {
+                "file": "app/config.py",
+                "heading": "(整文件)",
+                "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+                "score": 6.304651
+              },
+              {
+                "file": "app/auth.py",
+                "heading": "(整文件)",
+                "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+                "score": 4.656162
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 2.817226
+              },
+              {
+                "file": "docs/testing-guide.md",
+                "heading": "login_demo 测试指南",
+                "node_id": "e7c55ccd37f87cf4ad26dbcc9d3a4e9488680735fc02f57d539dfdf728bddd08",
+                "score": 2.622451
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+                "score": 2.407391
+              }
+            ],
+            "hybrid": [
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.032002
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+                "score": 0.03101
+              },
+              {
+                "file": "web/release-notes-2.4.0.html",
+                "heading": "login_demo v2.4.0 发布说明",
+                "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+                "score": 0.029211
+              },
+              {
+                "file": "history/2026-09-12-expiry-bug.md",
+                "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+                "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+                "score": 0.029083
+              },
+              {
+                "file": "docs/faq.md",
+                "heading": "常见问题（FAQ） > 能否把有效期改长一点",
+                "node_id": "d8c1b53108354565e1caa072c141e6562337b6b1b35bc56b68d3d592305f1f9e",
+                "score": 0.02837
+              }
+            ]
+          }
+        },
+        "zh": {
+          "question": "登录会话的有效期是多少分钟？",
+          "rankings": {
+            "vector": [
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+                "score": 0.750193
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.676775
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 有效期长度",
+                "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+                "score": 0.675157
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+                "score": 0.669989
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 不适用范围",
+                "node_id": "75b47d1645d8c5bdfe64740a061f1174883ab4b9a5899c7468c335e3049976a4",
+                "score": 0.656913
+              }
+            ],
+            "bm25": [
+              {
+                "file": "tables/session-matrix.csv",
+                "heading": "",
+                "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+                "score": 6.093678
+              },
+              {
+                "file": "app/config.py",
+                "heading": "(整文件)",
+                "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+                "score": 4.118174
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 与登录会话的区别",
+                "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+                "score": 3.851871
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+                "score": 3.361532
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 有效期长度",
+                "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+                "score": 2.864117
+              }
+            ],
+            "hybrid": [
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+                "score": 0.032018
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 有效期长度",
+                "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+                "score": 0.031258
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.031054
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 与登录会话的区别",
+                "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+                "score": 0.030579
+              },
+              {
+                "file": "tables/session-matrix.csv",
+                "heading": "",
+                "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+                "score": 0.030478
+              }
+            ]
+          }
+        }
+      }
+    },
+    "rebuilt": {
+      "generation": "9aa9124cf1fc498a848311308efd755c",
+      "tokenizer_version": 2,
+      "chunks": 36,
+      "queries": {
+        "en": {
+          "question": "What is the validity period of a login session in minutes?",
+          "rankings": {
+            "vector": [
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+                "score": 0.568071
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.566303
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 到期边界",
+                "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+                "score": 0.563164
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+                "score": 0.555183
+              },
+              {
+                "file": "history/2026-09-12-expiry-bug.md",
+                "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+                "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+                "score": 0.553756
+              }
+            ],
+            "bm25": [
+              {
+                "file": "app/config.py",
+                "heading": "(整文件)",
+                "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+                "score": 6.413057
+              },
+              {
+                "file": "app/auth.py",
+                "heading": "(整文件)",
+                "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+                "score": 5.137918
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 2.832223
+              },
+              {
+                "file": "docs/testing-guide.md",
+                "heading": "login_demo 测试指南",
+                "node_id": "e7c55ccd37f87cf4ad26dbcc9d3a4e9488680735fc02f57d539dfdf728bddd08",
+                "score": 2.574536
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+                "score": 2.338667
+              }
+            ],
+            "hybrid": [
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.032002
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则",
+                "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+                "score": 0.03101
+              },
+              {
+                "file": "web/release-notes-2.4.0.html",
+                "heading": "login_demo v2.4.0 发布说明",
+                "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+                "score": 0.029211
+              },
+              {
+                "file": "history/2026-09-12-expiry-bug.md",
+                "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查",
+                "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+                "score": 0.029083
+              },
+              {
+                "file": "docs/faq.md",
+                "heading": "常见问题（FAQ） > 能否把有效期改长一点",
+                "node_id": "d8c1b53108354565e1caa072c141e6562337b6b1b35bc56b68d3d592305f1f9e",
+                "score": 0.027973
+              }
+            ]
+          }
+        },
+        "zh": {
+          "question": "登录会话的有效期是多少分钟？",
+          "rankings": {
+            "vector": [
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+                "score": 0.750193
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.676775
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 有效期长度",
+                "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+                "score": 0.675157
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 续期",
+                "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+                "score": 0.669989
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 不适用范围",
+                "node_id": "75b47d1645d8c5bdfe64740a061f1174883ab4b9a5899c7468c335e3049976a4",
+                "score": 0.656913
+              }
+            ],
+            "bm25": [
+              {
+                "file": "tables/session-matrix.csv",
+                "heading": "",
+                "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+                "score": 5.771549
+              },
+              {
+                "file": "app/config.py",
+                "heading": "(整文件)",
+                "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+                "score": 4.230063
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 与登录会话的区别",
+                "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+                "score": 3.6948
+              },
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+                "score": 3.223526
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 有效期长度",
+                "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+                "score": 2.810483
+              }
+            ],
+            "hybrid": [
+              {
+                "file": "docs/session-rules.md",
+                "heading": "登录会话有效期规则 > 有效期长度",
+                "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+                "score": 0.032018
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 有效期长度",
+                "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+                "score": 0.031258
+              },
+              {
+                "file": "app/session.py",
+                "heading": "(整文件)",
+                "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+                "score": 0.031054
+              },
+              {
+                "file": "docs/payment-session.md",
+                "heading": "支付会话规则 > 与登录会话的区别",
+                "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+                "score": 0.030579
+              },
+              {
+                "file": "tables/session-matrix.csv",
+                "heading": "",
+                "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+                "score": 0.030478
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

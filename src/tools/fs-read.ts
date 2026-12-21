@@ -18,7 +18,7 @@ function matchesPattern(relPath: string, pattern: string): boolean {
   return relPath === pattern || matchesGlob(relPath, pattern);
 }
 
-/** 行号前缀与 pi 的 read 工具同形：`  42| ` 表示文件第 42 行。 */
+/** Use pi's read-tool format for line numbers. For example, `  42| ` introduces line 42. */
 function numbered(lines: string[], startLine: number): string {
   const width = String(startLine + lines.length).length;
   return lines.map((line, index) => `${String(startLine + index).padStart(width)}| ${line}`).join("\n");
@@ -29,14 +29,14 @@ export function createReadFileTool(sandbox: Sandbox): ManagedTool {
     metadata: {
       internalName: "read_file",
       description:
-        "读取工作区内的文本文件，输出带行号。内容超过上限时按头部提示的 offset 续读，不要指望一次拿到全文，也不要用它读二进制文件。",
+        "Read a workspace text file with line numbers. When output is clipped, use the offset in the header to continue. Binary files are unsupported.",
       version: "2.0.0",
       parameters: Type.Object(
         {
-          path: Type.String({ description: "文件路径，相对工作区根目录，例如 src/routes/login.ts；目录请改用 read_directory", minLength: 1 }),
-          offset: Type.Optional(Type.Number({ description: "起始行号，从 1 开始，默认 1", minimum: 1 })),
+          path: Type.String({ description: "Workspace-relative file path, e.g. src/routes/login.ts. Use read_directory for directories.", minLength: 1 }),
+          offset: Type.Optional(Type.Number({ description: "First line to read, starting at 1 (default: 1)", minimum: 1 })),
           limit: Type.Optional(
-            Type.Number({ description: "最多读取的行数，默认读到结尾；一次最多 2000 行", minimum: 1, maximum: 2_000 }),
+            Type.Number({ description: "Maximum lines to read. Omit to read to the end. Explicit limits may be up to 2000.", minimum: 1, maximum: 2_000 }),
           ),
         },
         { additionalProperties: false },
@@ -53,13 +53,13 @@ export function createReadFileTool(sandbox: Sandbox): ManagedTool {
       const absolutePath = sandbox.check(text(args, "path"));
       const buffer = await readFile(absolutePath);
       if (isBinary(buffer)) {
-        throw new ToolRuntimeError("BINARY_FILE", `${args.path} 含 NUL 字节，按二进制处理，read_file 不读`);
+        throw new ToolRuntimeError("BINARY_FILE", `${args.path} contains a NUL byte and cannot be read as text`);
       }
 
       const allLines = buffer.toString("utf8").split("\n");
       const start = integer(args, "offset", 1) - 1;
       if (start >= allLines.length) {
-        throw new ToolRuntimeError("OFFSET_OUT_OF_RANGE", `offset ${start + 1} 超过文件总行数 ${allLines.length}`);
+        throw new ToolRuntimeError("OFFSET_OUT_OF_RANGE", `offset ${start + 1} exceeds the file's ${allLines.length} lines`);
       }
       const requested = args.limit === undefined ? allLines.length - start : integer(args, "limit", allLines.length);
       const selected = allLines.slice(start, start + Math.max(requested, 0));
@@ -68,8 +68,8 @@ export function createReadFileTool(sandbox: Sandbox): ManagedTool {
       const nextOffset = lastShown < allLines.length ? lastShown + 1 : null;
 
       return [
-        `${rel(sandbox, absolutePath)} · 共 ${allLines.length} 行 · 显示 ${start + 1}-${lastShown}` +
-          (nextOffset ? ` · 续读用 offset=${nextOffset}` : " · 已到文件末尾"),
+        `${rel(sandbox, absolutePath)} · ${allLines.length} lines · showing ${start + 1}-${lastShown}` +
+          (nextOffset ? ` · continue at offset=${nextOffset}` : " · end of file"),
         numbered(clip.lines, start + 1),
       ].join("\n");
     },
@@ -80,13 +80,13 @@ export function createReadDirectoryTool(sandbox: Sandbox): ManagedTool {
   return {
     metadata: {
       internalName: "read_directory",
-      description: "列出某个目录的下一层条目，目录名以 / 结尾。看目录结构用它；递归找文件用 list_files。",
+      description: "List the immediate entries in a directory. Directory names end in /. Use list_files for recursive searches.",
       version: "2.0.0",
       parameters: Type.Object(
         {
-          path: Type.Optional(Type.String({ description: "目录路径，默认工作区根目录；相对形式，不要以 / 开头", minLength: 1 })),
+          path: Type.Optional(Type.String({ description: "Workspace-relative directory path without a leading slash (default: workspace root)", minLength: 1 })),
           limit: Type.Optional(
-            Type.Number({ description: "最多返回多少条，默认 200，上限 500", minimum: 1, maximum: 500 }),
+            Type.Number({ description: "Maximum entries to return (default: 200, maximum: 500)", minimum: 1, maximum: 500 }),
           ),
         },
         { additionalProperties: false },
@@ -119,7 +119,7 @@ export function createReadDirectoryTool(sandbox: Sandbox): ManagedTool {
       }
       const shown = rel(sandbox, absolutePath) || ".";
       return [
-        `${shown} · ${entries.length} 项` + (entries.length > limit ? ` · 只列出前 ${limit} 条` : ""),
+        `${shown} · ${entries.length} entries` + (entries.length > limit ? ` · showing first ${limit}` : ""),
         ...rows,
       ].join("\n");
     },
@@ -130,17 +130,17 @@ export function createListFilesTool(sandbox: Sandbox): ManagedTool {
   return {
     metadata: {
       internalName: "list_files",
-      description: "按 glob 递归查找文件路径，自动跳过 node_modules/.git/dist/build 等目录。用于回答“这个仓库里有哪些相关文件”。",
+      description: "Find workspace files recursively by glob. Skips dependency and build directories such as node_modules, .git, dist, and build.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           pattern: Type.String({
-            description: "glob 模式，例如 **/*.ts 或 src/routes/**；比对的是相对路径，所以不要写成 /**/*.ts",
+            description: "Glob for relative paths, e.g. **/*.ts or src/routes/**. Omit the leading slash.",
             minLength: 1,
           }),
-          path: Type.Optional(Type.String({ description: "起始目录，默认工作区根目录；相对形式，不要以 / 开头", minLength: 1 })),
+          path: Type.Optional(Type.String({ description: "Starting directory relative to the workspace root, without a leading slash (default: workspace root)", minLength: 1 })),
           limit: Type.Optional(
-            Type.Number({ description: "最多返回多少条，默认 200，上限 500", minimum: 1, maximum: 500 }),
+            Type.Number({ description: "Maximum entries to return (default: 200, maximum: 500)", minimum: 1, maximum: 500 }),
           ),
         },
         { additionalProperties: false },
@@ -168,8 +168,8 @@ export function createListFilesTool(sandbox: Sandbox): ManagedTool {
         }
       }
       return [
-        `${pattern} · 命中 ${matched.length} 个文件（扫描 ${scanned} 个）` +
-          (matched.length === 0 ? " · 没有匹配，换个 pattern 或放宽 path" : ""),
+        `${pattern} · ${matched.length} matching files (${scanned} scanned)` +
+          (matched.length === 0 ? " · no matches; change pattern or broaden path" : ""),
         ...matched,
       ].join("\n");
     },
@@ -181,22 +181,22 @@ export function createSearchCodeTool(sandbox: Sandbox): ManagedTool {
     metadata: {
       internalName: "search_code",
       description:
-        "在工作区文本文件中搜关键字或正则，命中格式为 路径:行号: 内容。定位代码位置的第一步，找到行号后再用 read_file 读上下文。",
+        "Search workspace text files by keyword or regular expression. Results include path, line number, and matching text. Use read_file to inspect the surrounding code.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           pattern: Type.String({
-            description: "搜索内容；literal 为 true 时按字面量，否则按正则解释，正则必须能编译",
+            description: "Search text. Supply a valid regular expression unless literal is true.",
             minLength: 1,
           }),
-          path: Type.Optional(Type.String({ description: "限定到某个目录或单个文件，默认整个工作区；相对形式", minLength: 1 })),
+          path: Type.Optional(Type.String({ description: "Limit the search to a workspace-relative directory or file (default: entire workspace)", minLength: 1 })),
           glob: Type.Optional(
-            Type.String({ description: "只搜匹配该 glob 的文件，例如 **/*.ts；比对的是相对路径，不要以 / 开头", minLength: 1 }),
+            Type.String({ description: "Search only files matching this workspace-relative glob, e.g. **/*.ts. Omit the leading slash.", minLength: 1 }),
           ),
-          ignoreCase: Type.Optional(Type.Boolean({ description: "是否忽略大小写，默认 false" })),
-          literal: Type.Optional(Type.Boolean({ description: "true 时按字面量匹配，不做正则解释" })),
-          context: Type.Optional(Type.Number({ description: "每条命中额外带前后各几行，默认 0，最多 10", minimum: 0, maximum: 10 })),
-          limit: Type.Optional(Type.Number({ description: "最多命中条数，默认 50，上限 200", minimum: 1, maximum: 200 })),
+          ignoreCase: Type.Optional(Type.Boolean({ description: "Ignore letter case (default: false)" })),
+          literal: Type.Optional(Type.Boolean({ description: "Match the search text literally instead of interpreting it as a regular expression" })),
+          context: Type.Optional(Type.Number({ description: "Extra lines before and after each match (default: 0, maximum: 10)", minimum: 0, maximum: 10 })),
+          limit: Type.Optional(Type.Number({ description: "Maximum matches to return (default: 50, maximum: 200)", minimum: 1, maximum: 200 })),
         },
         { additionalProperties: false },
       ),
@@ -217,7 +217,7 @@ export function createSearchCodeTool(sandbox: Sandbox): ManagedTool {
         const regexp = new RegExp(source, args.ignoreCase === true ? "i" : "");
         tester = (line) => regexp.test(line);
       } catch (error) {
-        throw new ToolRuntimeError("INVALID_PATTERN", error instanceof Error ? error.message : "正则无法编译");
+        throw new ToolRuntimeError("INVALID_PATTERN", error instanceof Error ? error.message : "Invalid regular expression");
       }
       const glob = optionalText(args, "glob");
       const around = integer(args, "context", 0);
@@ -250,9 +250,9 @@ export function createSearchCodeTool(sandbox: Sandbox): ManagedTool {
         }
       }
       return [
-        `${raw} · 命中 ${hits} 处（扫描 ${files} 个文件 / ${formatBytes(bytes)}）` +
-          (hits === 0 ? " · 没有命中，换关键字或用 list_files 先看目录" : "") +
-          (hits >= limit ? " · 已达 limit 上限，缩小 path 或提高 limit" : ""),
+        `${raw} · matches: ${hits} (${files} files scanned / ${formatBytes(bytes)})` +
+          (hits === 0 ? " · no matches; change the keyword or inspect the directory with list_files" : "") +
+          (hits >= limit ? " · limit reached; narrow path or increase limit" : ""),
         ...rows,
       ].join("\n");
     },

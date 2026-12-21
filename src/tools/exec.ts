@@ -8,7 +8,7 @@ import { clipHead } from "./clip.js";
 
 const SHELL = "/bin/sh";
 
-/** 平台上限换算成秒，供 schema 的 maximum 用：边界要写在模型看得见的地方，而不是在 handler 里悄悄夹掉。 */
+/** Expose the platform limit in seconds through the schema maximum so the model sees it before calling. */
 function commandTimeoutSeconds(config: PlatformConfig): number {
   return Math.max(1, Math.floor(config.sandbox.commandTimeoutMs / 1_000));
 }
@@ -18,14 +18,14 @@ export function createRunCommandTool(sandbox: Sandbox, config: PlatformConfig): 
     metadata: {
       internalName: "run_command",
       description:
-        "在工作区根目录执行一条 shell 命令。子进程环境已剔除密钥类变量，超时会被终止。需要人工审批后才执行，能不用它就不要用它。",
+        "Run a shell command at the workspace root. The subprocess excludes credential variables and is terminated on timeout. Human approval is required. Prefer a more specific tool when possible.",
       version: "2.0.0",
       parameters: Type.Object(
         {
-          command: Type.String({ description: "要执行的 shell 命令", minLength: 1 }),
+          command: Type.String({ description: "Shell command to execute", minLength: 1 }),
           timeout: Type.Optional(
             Type.Number({
-              description: `本次执行的超时秒数，只能是 1-${commandTimeoutSeconds(config)} 之间的秒数`,
+              description: `Timeout in seconds, from 1 to ${commandTimeoutSeconds(config)}`,
               minimum: 1,
               maximum: commandTimeoutSeconds(config),
             }),
@@ -52,16 +52,16 @@ export function createRunTestTool(sandbox: Sandbox, config: PlatformConfig): Man
     metadata: {
       internalName: "run_test",
       description:
-        "跑工作区配置好的测试命令。不带 test_file 时跑全量，带 test_file 时把它作为参数追加过去。修复循环里以这条命令的退出码为准，不要凭读代码断言测试通过。",
+        "Run the workspace's configured test command. Omit test_file for the full suite or supply it to run one file. Use the exit code to determine whether the repair succeeded.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           test_file: Type.Optional(
-            Type.String({ description: "只跑这个测试文件，相对工作区根目录", minLength: 1 }),
+            Type.String({ description: "Run only this test file, specified relative to the workspace root", minLength: 1 }),
           ),
           timeout: Type.Optional(
             Type.Number({
-              description: `本次执行的超时秒数，只能是 1-${commandTimeoutSeconds(config)} 之间的秒数`,
+              description: `Timeout in seconds, from 1 to ${commandTimeoutSeconds(config)}`,
               minimum: 1,
               maximum: commandTimeoutSeconds(config),
             }),
@@ -79,12 +79,12 @@ export function createRunTestTool(sandbox: Sandbox, config: PlatformConfig): Man
     },
     async handler({ args, signal }) {
       if (config.tools.testCommand.length === 0) {
-        const which = config.task ? `任务类型 ${config.task.id} ` : "当前任务";
-        throw new ToolRuntimeError("TEST_COMMAND_MISSING", `无法执行: ${which}未声明 test_command`);
+        const which = config.task ? `Task ${config.task.id}` : "Current task";
+        throw new ToolRuntimeError("TEST_COMMAND_MISSING", `${which} has no test_command configured`);
       }
       const target = optionalText(args, "test_file");
-      // 传给测试命令的是规范化后的相对路径：回显到 stdout 的那条命令里不带本机绝对路径，
-      // 同一份转录因此可以在任何机器上逐字复现。
+      // Pass a normalized relative path to the test command so its echoed invocation is reproducible
+      // across machines.
       const argv = [...config.tools.testCommand, ...(target ? [sandbox.relativeOf(sandbox.check(target))] : [])];
       return await run(sandbox, argv, args.timeout, signal);
     },
@@ -99,12 +99,12 @@ async function run(sandbox: Sandbox, argv: string[], rawTimeout: unknown, signal
   const stdout = clipHead(result.stdout, sandbox.rules.maxOutputChars);
   const stderr = clipHead(result.stderr, sandbox.rules.maxOutputChars);
   return [
-    `$ ${argv.join(" ")} · 退出码 ${result.exit_code ?? "无"}${result.signal ? ` / 信号 ${result.signal}` : ""}` +
-      ` · ${result.duration_ms}ms${result.timed_out ? " · 超时被终止" : ""}`,
+    `$ ${argv.join(" ")} · exit code ${result.exit_code ?? "none"}${result.signal ? ` / signal ${result.signal}` : ""}` +
+      ` · ${result.duration_ms}ms${result.timed_out ? " · terminated on timeout" : ""}`,
     stdout.text.trimEnd(),
     stderr.text.trimEnd() ? `--- stderr ---\n${stderr.text.trimEnd()}` : "",
     stdout.truncated || stderr.truncated || result.truncated
-      ? `[输出超过 ${sandbox.rules.maxOutputChars} 字符，超出部分未进入上下文]`
+      ? `[Output clipped to ${sandbox.rules.maxOutputChars} characters]`
       : "",
   ]
     .filter(Boolean)

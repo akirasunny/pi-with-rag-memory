@@ -4,11 +4,10 @@ import type { OkfMemory } from "../memory.js";
 import { integer, optionalText, text } from "./args.js";
 
 /**
- * 长期记忆的两件工具。它们和十件仓库工具一样注册进 ToolRegistry、过 PolicyEngine 与 ToolRuntime：
- * 读要 memory:read，写要 memory:write，调用照常落审计、照常受审批门口约束。
+ * Memory tools register with ToolRegistry and use PolicyEngine and ToolRuntime for authorization,
+ * approvals, and auditing. Reads require memory:read and writes require memory:write.
  *
- * 与仓库工具的区别只有一个：它们读写的不是 sandbox.root 那个仓库，而是一份独立的 OKF bundle，
- * 所以不经沙箱的仓库路径校验，路径安全由 OkfMemory 自己保证。
+ * OkfMemory enforces paths within its own OKF bundle, which is separate from sandbox.root.
  */
 export function createMemoryTools(memory: OkfMemory, options: { requireConfirmation: boolean }): ManagedTool[] {
   return [
@@ -23,21 +22,21 @@ export function createMemoryRecallTool(memory: OkfMemory): ManagedTool {
     metadata: {
       internalName: "memory_recall",
       description:
-        "回读长期记忆（OKF 知识包）。给 id 读某个概念的全文；给 query 按关键词检索；都不给就列出已记住的概念摘要。" +
-        "开工前系统提示词里已经有记忆目录，需要细节时再用它取全文。",
+        "Recall long-term memory from the OKF bundle. Supply id for a full concept, query for keyword matches, or neither to list summaries. " +
+        "The system prompt includes the concept index. Fetch full entries when you need details.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           id: Type.Optional(Type.String({
-            description: "概念 ID，例如 concepts/login-flow。给了它就返回该概念全文；与 query 二选一，同时给以 id 为准",
+            description: "Concept ID, e.g. concepts/login-flow. Returns the full entry and takes precedence over query.",
             minLength: 1,
           })),
           query: Type.Optional(Type.String({
-            description: "检索关键词，匹配标题、描述、标签与正文；不给就列出全部概念的摘要",
+            description: "Keywords matched against titles, descriptions, tags, and bodies. Omit to list all summaries.",
             minLength: 1,
           })),
           limit: Type.Optional(
-            Type.Number({ description: "最多返回多少条摘要，默认 20，上限 100", minimum: 1, maximum: 100 }),
+            Type.Number({ description: "Maximum summaries to return (default: 20, maximum: 100)", minimum: 1, maximum: 100 }),
           ),
         },
         { additionalProperties: false },
@@ -56,10 +55,10 @@ export function createMemoryRecallTool(memory: OkfMemory): ManagedTool {
         const concept = memory.read(id);
         return [
           `# ${concept.title}`,
-          `概念 ID：${concept.id} · 类型：${concept.type}` +
-            (concept.tags.length ? ` · 标签：${concept.tags.join(", ")}` : "") +
-            (concept.generatedAt ? ` · 生成于 ${concept.generatedAt}` : ""),
-          concept.description ? `描述：${concept.description}` : "",
+          `Concept ID: ${concept.id} · type: ${concept.type}` +
+            (concept.tags.length ? ` · tags: ${concept.tags.join(", ")}` : "") +
+            (concept.generatedAt ? ` · generated: ${concept.generatedAt}` : ""),
+          concept.description ? `Description: ${concept.description}` : "",
           "",
           concept.body.trim(),
         ]
@@ -71,15 +70,15 @@ export function createMemoryRecallTool(memory: OkfMemory): ManagedTool {
       const hits = memory.search(query, limit);
       const all = memory.list();
       if (all.length === 0) {
-        return "长期记忆还是空的。读到值得跨 Run 记住的事实时，用 memory_remember 写一个概念进来。";
+        return "Memory is empty. Use memory_remember to save a concept worth keeping across runs.";
       }
       if (hits.length === 0) {
-        return `记忆里有 ${all.length} 个概念，但没有命中「${query}」。换个关键词，或者用 memory_recall 不带参数看全量摘要。`;
+        return `No matches for "${query}" among ${all.length} concepts. Try another keyword or call memory_recall without arguments.`;
       }
       return [
-        `记忆里有 ${all.length} 个概念，命中 ${hits.length} 个：`,
+        `Matched ${hits.length} of ${all.length} concepts:`,
         ...hits.map((meta) => `- [${meta.id}] ${meta.title} · ${meta.type}${meta.description ? ` · ${meta.description}` : ""}`),
-        "读全文：memory_recall id=<概念ID>。",
+        "Read the full entry with memory_recall id=<concept ID>.",
       ].join("\n");
     },
   };
@@ -90,35 +89,35 @@ export function createMemoryRememberTool(memory: OkfMemory, requireConfirmation:
     metadata: {
       internalName: "memory_remember",
       description:
-        "把一个跨 Run 值得记住的概念写进长期记忆（OKF 知识包），已存在则更新。概念必须有 type 与正文；" +
-        "写进去的内容要来自你实际读到的代码，不要凭印象编。",
+        "Save a reusable project concept in the OKF bundle, updating the existing entry for the same ID. Provide a nonempty type and body. " +
+        "Ground the entry in code you have actually read.",
       version: "2.0.0",
       parameters: Type.Object(
         {
           id: Type.Optional(
             Type.String({
-              description: "概念 ID，例如 concepts/login-flow；不给我就从 title 生成。要更新已有概念就传同一个 id",
+              description: "Concept ID, e.g. concepts/login-flow. Omit to derive it from the title. Reuse the same ID for updates.",
               minLength: 1,
             }),
           ),
           type: Type.String({
-            description: "OKF 概念类型，例如 Code Concept / Architecture / Glossary / Playbook；OKF 只要求它非空",
+            description: "Nonempty OKF concept type, e.g. Code Concept, Architecture, Glossary, or Playbook",
             minLength: 1,
           }),
-          title: Type.String({ description: "概念标题，一句话说清这是什么", minLength: 1 }),
-          description: Type.Optional(Type.String({ description: "一句话摘要，进记忆目录用", minLength: 1 })),
+          title: Type.String({ description: "Short title identifying the concept", minLength: 1 }),
+          description: Type.Optional(Type.String({ description: "One-sentence summary for the memory index", minLength: 1 })),
           tags: Type.Optional(
-            Type.Array(Type.String({ description: "单个标签", minLength: 1 }), {
-              description: "标签列表，便于以后检索",
+            Type.Array(Type.String({ description: "One tag", minLength: 1 }), {
+              description: "Tags for later retrieval",
               maxItems: 12,
             }),
           ),
           body: Type.String({
-            description: "概念正文（Markdown）。写清：是什么、在哪里（文件与行号级依据）、有什么坑、和谁相关",
+            description: "Markdown body explaining the concept, its location, supporting evidence, pitfalls, and relationships",
             minLength: 1,
           }),
-          resource: Type.Optional(Type.String({ description: "可选：这个概念对应的外部 URI 或 bundle 内路径", minLength: 1 })),
-          status: Type.Optional(Type.String({ description: "可选生命周期：draft / stable / deprecated", minLength: 1 })),
+          resource: Type.Optional(Type.String({ description: "Optional external URI or bundle-relative path for the resource", minLength: 1 })),
+          status: Type.Optional(Type.String({ description: "Optional lifecycle status: draft, stable, or deprecated", minLength: 1 })),
         },
         { additionalProperties: false },
       ),
@@ -143,9 +142,9 @@ export function createMemoryRememberTool(memory: OkfMemory, requireConfirmation:
         generatedBy: `${context.agentName}/2.0.0`,
       });
       return (
-        `${result.created ? "已记住" : "已更新"}概念 ${result.id}\n` +
-        `落盘：${result.path}\n` +
-        `index.md 与 log.md 已同步；下一次 Run 开工前会自动回读。`
+        `${result.created ? "Created" : "Updated"} concept ${result.id}\n` +
+        `Saved to ${result.path}\n` +
+        `Updated index.md and log.md. The next run will load the concept digest.`
       );
     },
   };
@@ -155,10 +154,10 @@ function createMemoryDeleteTool(memory: OkfMemory, requireConfirmation: boolean)
   return {
     metadata: {
       internalName: "memory_delete",
-      description: "按概念 ID 删除当前项目的一条长期记忆，同步索引并记录删除历史。",
+      description: "Delete a concept by ID from the current project's long-term memory, update the index, and record the deletion in the log.",
       version: "2.0.0",
       parameters: Type.Object({
-        id: Type.String({ description: "待删除的概念 ID，例如 concepts/login-flow", minLength: 1 }),
+        id: Type.String({ description: "Concept ID to delete, e.g. concepts/login-flow", minLength: 1 }),
       }, { additionalProperties: false }),
       risk: "write",
       permissions: ["memory:write"],
@@ -171,7 +170,7 @@ function createMemoryDeleteTool(memory: OkfMemory, requireConfirmation: boolean)
     async handler({ args }) {
       const id = text(args, "id");
       memory.delete(id);
-      return `已删除概念 ${id}`;
+      return `Deleted concept ${id}`;
     },
   };
 }

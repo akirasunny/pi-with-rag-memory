@@ -6,7 +6,7 @@ import { createListFilesTool, createReadDirectoryTool, createReadFileTool, creat
 import { createApplyPatchTool, createWriteFileTool } from "./fs-write.js";
 import { createRunCommandTool, createRunTestTool } from "./exec.js";
 
-/** 十件仓库工具：六件读、两件写、两件执行，risk 直接决定策略与审批分支。 */
+/** Ten repository tools comprise six reads, two writes, and two execution tools. Risk determines policy and approval handling. */
 export function createRepoTools(config: PlatformConfig, sandbox: Sandbox): ManagedTool[] {
   return [
     createListFilesTool(sandbox),

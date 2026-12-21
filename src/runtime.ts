@@ -15,7 +15,7 @@ import type { ToolRegistry } from "./registry.js";
 import { disabledHitlGateway, HitlGatewayError, type HitlGateway, type HitlVerdict } from "./hitl/client.js";
 import { approvalDigest, canonicalJson, type PlatformStore } from "./store.js";
 
-/** 轮询审批图的间隔。人工答复本来就是秒级到分钟级的事，250 毫秒足够跟手。 */
+/** Poll at 250 ms intervals while waiting for a human decision. */
 const HITL_POLL_INTERVAL_MS = 250;
 
 export interface InvokeRequest {
@@ -52,16 +52,17 @@ export class ToolRuntime {
     private readonly registry: ToolRegistry,
     private readonly policy: PolicyEngine,
     private readonly store: PlatformStore,
-    /** 审批工作流的去向。不传就是阶段二行为：审批只落在本地 approvals 表，不发 HTTP。 */
+    /** Approval backend. The default uses local approvals without HTTP. */
     private readonly hitl: HitlGateway = disabledHitlGateway(),
     private readonly hitlWaitTimeoutMs = 120_000,
-    /** 审计入库的截断上限。不给就用 config/platform.yaml 里那组默认值。 */
+    /** Whole-line audit truncation limits. Defaults match config/platform.yaml. */
     private readonly contextRules: ContextRules = DEFAULT_CONTEXT_RULES,
     private readonly workspace?: string,
   ) {}
 
   async invoke(request: InvokeRequest): Promise<InvocationResult> {
-    // 图刚刚批下来的那次调用走 executeApproval：参数指纹、一次性领取、策略复核都在那条路上。
+    // Execute graph-approved calls through executeApproval for argument binding, single use, and policy
+    // rechecks.
     const grantedId = this.grantFor(request.toolCallId);
     if (grantedId) return this.executeApproval(grantedId);
     const prepared = this.prepare(request);
@@ -74,25 +75,24 @@ export class ToolRuntime {
     try {
       tool = this.registry.getByModelName(request.modelName);
     } catch {
-      return this.reject(request, "TOOL_NOT_FOUND", "没有注册该工具");
+      return this.reject(request, "TOOL_NOT_FOUND", "Tool is not registered");
     }
 
     let validatedArgs: Record<string, unknown>;
     try {
       validatedArgs = validateArgs(tool, request.toolCallId, request.args);
     } catch (error) {
-      // 结构层：字段名、类型、边界。上游那份文案已经点到字段，但只说"不合格"，
-      // 不说合格长什么样。这段回喂文案是给模型看的，所以把契约一并贴上。
-      const detail = error instanceof Error ? error.message : "参数校验失败";
+      // Check field names, types, and bounds. Include the expected contract so the model can correct the
+      // rejected field.
+      const detail = error instanceof Error ? error.message : "Argument validation failed";
       return this.reject(
         request,
         "INVALID_ARGUMENT",
-        `${detail}\n${describeContractFor(tool)}\n只改上面点名的字段，其余字段保持原样；同一份参数重发会被判成 REPEATED_TOOL_CALL。`,
+        `${detail}\n${describeContractFor(tool)}\nCorrect only the named field and leave the others unchanged. Resending identical arguments counts toward REPEATED_TOOL_CALL.`,
       );
     }
 
-    // 语义层：schema 表达不了、又注定办不成事的参数。策略与执行都在它后面，
-    // 所以被这里拦下的调用一次文件系统都不会触达。
+    // Reject semantically invalid arguments before policy or execution can touch the filesystem.
     const breach = findContractBreach(tool, validatedArgs, request.context);
     if (breach) return this.reject(request, breach.code, breach.reason, validatedArgs);
 
@@ -100,8 +100,8 @@ export class ToolRuntime {
     if (decision.action === "deny") return this.reject(request, decision.code, decision.reason, validatedArgs);
     if (decision.action === "confirm") return this.openApproval(request, tool, validatedArgs, decision);
     if (decision.code === "APPROVAL_GATE_OFF") {
-      // 放行也要留痕：这一类任务把门口关掉了，事后翻账必须能看出"这次写没有人看过"，
-      // 所以它单独占一条 policy_decision，而不是混在后面那条 tool_execution:OK 里。
+      // Record a skipped approval as a separate policy_decision so the audit identifies writes that went
+      // ahead without human review.
       this.store.addAudit({
         eventType: "policy_decision",
         context: request.context,
@@ -119,8 +119,8 @@ export class ToolRuntime {
   }
 
   /**
-   * 只开本地那张执行授权单，不发 HTTP：策略层要保持同步、可离线、可单测。
-   * 同一张工具调用第二次问到这儿，直接复用第一次的结果，不再开第二张单。
+   * Create the local authorization record synchronously. Reuse the first result for repeat checks on the
+   * same tool call.
    */
   private openApproval(
     request: InvokeRequest,
@@ -170,13 +170,12 @@ export class ToolRuntime {
   }
 
   /**
-   * pi 的 tool_call 门口。策略要求人确认时，如果审批工作流挂在 LangGraph 上，就在这里等那个人答复；
-   * 批下来之后不在这里执行，只记下"这次调用被哪张单授权"，让 execute 去走 executeApproval
-   * 那条硬路径——参数指纹、一次性领取、策略复核全都在那儿，两条入口共用同一套护栏。
+   * At pi's tool_call hook, wait for the graph when policy requires confirmation. On approval, bind the
+   * ticket to this call and defer execution to executeApproval, which verifies the fingerprint, claims
+   * the ticket once, and rechecks policy for both entry points.
    *
-   * 返回体里 reason 是回喂给模型的那段文字（pi 与我们的 Loop 都会把它当成工具结果），
-   * message 是给人看的那句原话，code 用来筛审计。reason 用纯文本而不是 JSON：模型要多花 tokens 解析
-   * 一层包装，并不会更听话。
+   * Both loops use reason as plain-text tool feedback. message preserves the operator-facing explanation
+   * and code supports audit filtering.
    */
   async gateForPi(request: InvokeRequest): Promise<{
     block: boolean;
@@ -198,47 +197,47 @@ export class ToolRuntime {
     }
 
     const block = (code: string, message: string, terminate = true) => {
-      // 三条拦截路（没人有资格批、图连不上、人工拒绝）都有同一个共同点：
-      // 这张单已经拿到终局了，Loop 不该再为它挂着"待审批"。
+      // An ineligible requester, an unreachable graph, and a human rejection all resolve the request.
+      // Clear its pending status.
       this.settleApproval(request.context.traceId, approvalId);
       return {
         block: true as const,
         code,
         message,
-        reason: `${code}: ${message}${approvalId ? `（审批单 ${approvalId}）` : ""}`,
+        reason: `${code}: ${message}${approvalId ? ` (approval ${approvalId})` : ""}`,
         ...(terminate ? { terminate: true } : {}),
       };
     };
 
     const ticket = await this.openGraphTicket(request, approvalId);
     if ("error" in ticket) {
-      // 提单都没提上去，就等于"没有人批"。这张本地单必须当场关掉：
-      // 留在 pending 的话，监控上看着像"在等人"，实际上永远不会有审批人收到这张单。
+      // Close the local ticket if submission fails. Leaving it pending would imply a reviewer could
+      // receive it.
       this.store.closeApproval(approvalId, ticket.error.code);
       return block(ticket.error.code, ticket.error.message);
     }
     if (ticket.status === "rejected") {
-      // 图上第一道门就没过：发起名单里没人有资格批，这单不必再等人，直接拒。
+      // Reject immediately when the graph finds no eligible requester role.
       this.store.closeApproval(approvalId, ticket.code);
-      return block(ticket.code, ticket.feedback ?? "没有合格的审批人");
+      return block(ticket.code, ticket.feedback ?? "No eligible reviewer");
     }
 
-    // 停在门口等人答复：把单号打到 stderr，课堂上的第二个终端才知道要批哪一张。
+    // Print the ticket ID to stderr so the reviewer can respond from a second terminal.
     process.stderr.write(
-      `等待人工审批：单号 ${approvalId} · 工具 ${request.modelName} · 仓库 ${request.context.workspace ?? "未知"}\n` +
-      `  另一个终端先看队列：approvals tickets\n` +
-      `  再答复：approvals decide ${approvalId} --decision approve --actor <审批人> --roles <角色>\n`,
+      `Awaiting approval ${approvalId} · tool ${request.modelName} · workspace ${request.context.workspace ?? "unknown"}\n` +
+      `  In another terminal, list tickets with approvals tickets\n` +
+      `  Respond with approvals decide ${approvalId} --decision approve --actor <reviewer> --roles <roles>\n`,
     );
 
     const verdict = await this.waitForVerdict(approvalId);
     if ("error" in verdict) {
-      // 等答复的途中断了（图挂了、超时）同提单失败一个性质：这张单已经作废，不能挂着。
+      // Invalidate the ticket if polling fails or times out.
       this.store.closeApproval(approvalId, verdict.error.code);
       return block(verdict.error.code, verdict.error.message);
     }
     if (verdict.status !== "approved") {
       this.store.decideQuietly(approvalId, "reject", verdict.decidedBy ?? "langgraph");
-      return block(verdict.code, verdict.feedback ?? "人工拒绝了这次写入");
+      return block(verdict.code, verdict.feedback ?? "Reviewer rejected the write");
     }
     this.store.decideQuietly(approvalId, "approve", verdict.decidedBy ?? "langgraph");
     this.settleApproval(request.context.traceId, approvalId);
@@ -252,9 +251,8 @@ export class ToolRuntime {
   }
 
   /**
-   * 摘掉这条 trace 上的"待审批"标记。Loop 每轮收尾都会问一次 pendingApproval：
-   * 挂着标记就停在原地等阶段二那种"下一次运行再来批"，摘掉才允许它继续转下一轮。
-   * 审批挂在图上时这次运行就会拿到答复，所以拿到终局的那一刻必须摘。
+   * Clear the pending marker when the graph returns a final decision. The loop checks pendingApproval at
+   * the end of each turn and would otherwise pause for a later local approval.
    */
   private settleApproval(traceId: string, approvalId: string): void {
     if (this.pendingApprovalByTrace.get(traceId) === approvalId) {
@@ -262,14 +260,14 @@ export class ToolRuntime {
     }
   }
 
-  /** 提单给图。图不在或连不上，一律当成"没有人批准"，不能当成"批过了"。 */
+  /** Submit the ticket to the graph. An unavailable graph cannot grant approval. */
   private async openGraphTicket(
     request: InvokeRequest,
     approvalId: string,
   ): Promise<HitlVerdict | { error: { code: string; message: string } }> {
     const approval = this.store.getApproval(approvalId);
     const tool = this.registry.getByModelName(request.modelName);
-    if (!approval || !tool) return { error: { code: "APPROVAL_NOT_FOUND", message: "本地审批单或工具定义丢失" } };
+    if (!approval || !tool) return { error: { code: "APPROVAL_NOT_FOUND", message: "Local approval or tool definition is missing" } };
     try {
       const verdict = await this.hitl.openTicket({
         ticketId: approval.id,
@@ -281,7 +279,7 @@ export class ToolRuntime {
         argsDigest: approval.args_digest,
         workspace: request.context.workspace ?? "unknown",
         risk: tool.metadata.risk,
-        reason: "该动作必须绑定参数后由人确认",
+        reason: "Human confirmation is required for these arguments",
       });
       this.store.addTrace({
         traceId: request.context.traceId,
@@ -291,13 +289,13 @@ export class ToolRuntime {
       return verdict;
     } catch (error) {
       const code = error instanceof HitlGatewayError ? error.code : "HITL_UNREACHABLE";
-      return { error: { code, message: error instanceof Error ? error.message : "审批服务不可达" } };
+      return { error: { code, message: error instanceof Error ? error.message : "Approval service is unreachable" } };
     }
   }
 
   /**
-   * 轮询到图给出终局答复为止。图那侧的 interrupt 状态落在 checkpoint 里，
-   * 所以这个等待过程不依赖任何内存：服务重启、审批人在另一个终端答复，都接得上。
+   * Poll for a final decision. The checkpointed interrupt survives service restarts and allows review
+   * from another terminal.
    */
   private async waitForVerdict(approvalId: string): Promise<HitlVerdict | { error: { code: string; message: string } }> {
     const deadline = Date.now() + this.hitlWaitTimeoutMs;
@@ -307,18 +305,18 @@ export class ToolRuntime {
         if (verdict.status !== "awaiting_human") return verdict;
       } catch (error) {
         const code = error instanceof HitlGatewayError ? error.code : "HITL_UNREACHABLE";
-        return { error: { code, message: error instanceof Error ? error.message : "审批服务不可达" } };
+        return { error: { code, message: error instanceof Error ? error.message : "Approval service is unreachable" } };
       }
       if (Date.now() >= deadline) {
         return {
-          error: { code: "APPROVAL_TIMEOUT", message: `等待人工审批超过 ${this.hitlWaitTimeoutMs} 毫秒，这次调用作废` },
+          error: { code: "APPROVAL_TIMEOUT", message: `Approval timed out after ${this.hitlWaitTimeoutMs} ms. This call has expired.` },
         };
       }
       await new Promise((resolve) => setTimeout(resolve, HITL_POLL_INTERVAL_MS));
     }
   }
 
-  /** execute 拿这张条去走 executeApproval；取一次就作废，避免同一张单被复用。 */
+  /** Consume the authorization once before passing it to executeApproval. */
   grantFor(toolCallId: string): string | undefined {
     const id = this.grantedByToolCall.get(toolCallId);
     this.grantedByToolCall.delete(toolCallId);
@@ -342,11 +340,11 @@ export class ToolRuntime {
   async executeApproval(id: string, suppliedArgs?: Record<string, unknown>): Promise<InvocationResult> {
     const approval = this.store.getApproval(id);
     if (!approval || approval.status !== "approved") {
-      return failure("APPROVAL_NOT_EXECUTABLE", "审批不存在、已过期或已被消费");
+      return failure("APPROVAL_NOT_EXECUTABLE", "Approval is missing, expired, or already consumed");
     }
     const context = JSON.parse(approval.context_json) as ExecutionContext;
     if (this.workspace && context.workspace !== this.workspace) {
-      return failure("APPROVAL_BINDING_MISMATCH", "请在提交审批的项目中执行");
+      return failure("APPROVAL_BINDING_MISMATCH", "Execute in the workspace where approval was requested");
     }
     const storedArgs = JSON.parse(approval.args_json) as Record<string, unknown>;
     const args = suppliedArgs ?? storedArgs;
@@ -358,9 +356,9 @@ export class ToolRuntime {
       args,
     });
     if (expected !== approval.args_digest || canonicalJson(args) !== canonicalJson(storedArgs)) {
-      return failure("APPROVAL_BINDING_MISMATCH", "工具参数已变化，旧审批失效");
+      return failure("APPROVAL_BINDING_MISMATCH", "Tool arguments changed after approval");
     }
-    if (!this.store.claimApproval(id)) return failure("APPROVAL_NOT_EXECUTABLE", "审批已被其他执行者占用");
+    if (!this.store.claimApproval(id)) return failure("APPROVAL_NOT_EXECUTABLE", "Another executor has already claimed this approval");
 
     let tool: RegisteredTool;
     let validatedArgs: Record<string, unknown>;
@@ -369,10 +367,10 @@ export class ToolRuntime {
       validatedArgs = validateArgs(tool, approval.tool_call_id, args);
     } catch (error) {
       this.store.finishApproval(id, "failed", "INVALID_ARGUMENT");
-      return failure("INVALID_ARGUMENT", error instanceof Error ? error.message : "参数校验失败");
+      return failure("INVALID_ARGUMENT", error instanceof Error ? error.message : "Argument validation failed");
     }
-    // 审批单里的参数是从数据库读回来的，没有任何上游校验器看过它。契约与策略在这条路上要重跑一遍：
-    // 批"往 src/a.ts 写"不等于批"往任何地方写"，也不等于批"这个参数本身是合法的"。
+    // Validate arguments loaded from the approval database and recheck policy. Approval applies only to
+    // the specified operation and path.
     const breach = findContractBreach(tool, validatedArgs, context);
     if (breach) {
       this.store.finishApproval(id, "failed", breach.code);
@@ -478,8 +476,8 @@ export class ToolRuntime {
           }),
           tool.metadata.timeoutMs,
           timeoutController,
-          // 基准用 risk == read（而不是仅仅 idempotent）做最终兑底：即使配置把写操作
-          // 误标成 idempotent，写操作也绝不会因超时重试。
+          // Require read risk as well as idempotence before retrying a timeout. A misconfigured
+          // idempotent flag must never cause a second write.
           tool.metadata.risk === "read",
         );
         return this.success(prepared, output, attempt, Date.now() - startedAt);
@@ -503,7 +501,7 @@ export class ToolRuntime {
           }),
           tool.metadata.timeoutMs,
           fallbackController,
-          false, // fallback 是最后一道防线，其自身超时不应再进入重试
+          false, // The fallback is the last attempt. A fallback timeout ends execution.
         );
         return this.success(prepared, output, attemptsUsed, Date.now() - startedAt, "FALLBACK_OK");
       } catch (fallbackError) {
@@ -512,7 +510,7 @@ export class ToolRuntime {
     }
 
     const code = lastError instanceof ToolRuntimeError ? lastError.code : "TOOL_EXECUTION_FAILED";
-    const message = lastError instanceof Error ? lastError.message : "工具执行失败";
+    const message = lastError instanceof Error ? lastError.message : "Tool execution failed";
     this.store.addAudit({
       eventType: "tool_execution",
       context: prepared.context,
@@ -549,8 +547,8 @@ export class ToolRuntime {
       status: "success",
       code,
       input: redact(prepared.validatedArgs, prepared.tool.metadata.sensitiveFields),
-      // 模型拿到的是整份工具输出，数据库拿到的是按行截断的那一份加全量哈希。
-      // 两边不是一份文本，这件事必须写在账上，不然事后对账会以为审计丢了内容。
+      // The model receives the full result. Store a whole-line preview and the full-text hash in the
+      // audit so later comparisons can account for truncation.
       output: clipForAudit(output, this.contextRules),
       latencyMs,
     });
@@ -580,9 +578,9 @@ async function runWithDeadline<T>(
   const deadline = new Promise<never>((_resolve, reject) => {
     timeout = setTimeout(() => {
       controller.abort();
-      // 超时默认不再标记为 retryable。调用方（executePrepared）是否为幂等工具决定
-      // 是否允许重试：超时意味着结果不可知，重试非幂等操作会放大“幽灵副作用”风险。
-      reject(new ToolRuntimeError("TOOL_TIMEOUT", "工具执行超时", retryOnTimeout));
+      // A timeout leaves the outcome unknown. executePrepared decides whether idempotence permits a retry
+      // to avoid repeating side effects.
+      reject(new ToolRuntimeError("TOOL_TIMEOUT", "Tool execution timed out", retryOnTimeout));
     }, timeoutMs);
   });
   try {
@@ -624,7 +622,7 @@ export function redact(value: unknown, configured: string[] = []): unknown {
 
 function validateArgs(tool: RegisteredTool, id: string, args: Record<string, unknown>): Record<string, unknown> {
   if (tool.metadata.strictArguments && !Check(tool.metadata.parameters, args)) {
-    throw new Error("参数不符合工具的原始 JSON 类型或边界");
+    throw new Error("Arguments violate the tool's JSON types or bounds");
   }
   return validateToolArguments(toolToPi(tool), callToPi(id, tool.modelName, args)) as Record<string, unknown>;
 }

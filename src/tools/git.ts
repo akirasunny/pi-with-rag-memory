@@ -9,7 +9,7 @@ export function createGitStatusTool(sandbox: Sandbox): ManagedTool {
   return {
     metadata: {
       internalName: "git_status",
-      description: "查看工作区的改动清单（git status --porcelain）。动手前先拍一张，收工前再拍一张，用来确认只改了计划内的文件。",
+      description: "Show workspace changes with git status --porcelain. Check before and after editing to verify that only the intended files changed.",
       version: "2.0.0",
       parameters: Type.Object({}, { additionalProperties: false }),
       risk: "read",
@@ -22,7 +22,7 @@ export function createGitStatusTool(sandbox: Sandbox): ManagedTool {
     },
     async handler({ signal }) {
       const output = await git(sandbox, ["status", "--porcelain=v1"], signal);
-      return output === "" ? "工作区干净：没有任何改动" : output;
+      return output === "" ? "Working tree clean" : output;
     },
   };
 }
@@ -31,12 +31,12 @@ export function createGitDiffTool(sandbox: Sandbox): ManagedTool {
   return {
     metadata: {
       internalName: "git_diff",
-      description: "查看改动的具体内容。默认对比工作区与暂存区，staged 为 true 时对比暂存区与 HEAD，path 用来只看某个文件。",
+      description: "Show the diff between the working tree and index. Set staged to compare the index with HEAD, or supply path to narrow the diff.",
       version: "2.0.0",
       parameters: Type.Object(
         {
-          staged: Type.Optional(Type.Boolean({ description: "true 时看已暂存的改动" })),
-          path: Type.Optional(Type.String({ description: "只看这个文件或目录，相对工作区根目录", minLength: 1 })),
+          staged: Type.Optional(Type.Boolean({ description: "Show staged changes when true" })),
+          path: Type.Optional(Type.String({ description: "Restrict the diff to this workspace-relative file or directory", minLength: 1 })),
         },
         { additionalProperties: false },
       ),
@@ -53,18 +53,18 @@ export function createGitDiffTool(sandbox: Sandbox): ManagedTool {
       if (target) sandbox.check(target);
       const argv = ["diff", ...(flag(args, "staged") ? ["--cached"] : []), "--", target ?? "."];
       const output = await git(sandbox, argv, signal);
-      return output === "" ? "没有差异" : output;
+      return output === "" ? "No differences" : output;
     },
   };
 }
 
 async function git(sandbox: Sandbox, argv: string[], signal: AbortSignal | undefined): Promise<string> {
   const result = await sandbox.exec({ argv: ["git", ...argv], signal, timeoutMs: 10_000 });
-  if (result.timed_out) throw new ToolRuntimeError("GIT_TIMEOUT", `git ${argv.join(" ")} 超时被终止`);
+  if (result.timed_out) throw new ToolRuntimeError("GIT_TIMEOUT", `git ${argv.join(" ")} timed out`);
   if (result.exit_code !== 0) {
-    throw new ToolRuntimeError("GIT_FAILED", result.stderr.trim() || `git ${argv.join(" ")} 退出码 ${result.exit_code}`);
+    throw new ToolRuntimeError("GIT_FAILED", result.stderr.trim() || `git ${argv.join(" ")} exited with code ${result.exit_code}`);
   }
   const clip = clipHead(result.stdout, sandbox.rules.maxOutputChars);
-  if (clip.truncated) return `${clip.text}\n[差异超过 ${sandbox.rules.maxOutputChars} 字符，已截断，用 path 参数缩小范围]`;
+  if (clip.truncated) return `${clip.text}\n[Diff clipped to ${sandbox.rules.maxOutputChars} characters. Limit the scope with path.]`;
   return clip.text.trimEnd();
 }

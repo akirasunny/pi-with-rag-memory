@@ -32,19 +32,19 @@ export class LoopGuard {
 
   beforeToolCall(toolName: string, args: Record<string, unknown>): GuardDecision {
     if (Date.now() - this.startedAt >= this.budget.maxDurationMs) {
-      return deny("MAX_DURATION", "Agent Run 已超过总时限");
+      return deny("MAX_DURATION", "Run duration limit exceeded");
     }
     if (this.toolCalls >= this.budget.maxToolCalls) {
-      return deny("MAX_TOOL_CALLS", "工具调用预算已耗尽");
+      return deny("MAX_TOOL_CALLS", "Tool call budget exhausted");
     }
     const signature = `${toolName}:${canonicalJson(args)}`;
     const count = (this.repeatedCalls.get(signature) ?? 0) + 1;
     if (count > this.budget.maxRepeatedCall) {
-      return deny("REPEATED_TOOL_CALL", "检测到相同工具与参数的重复调用");
+      return deny("REPEATED_TOOL_CALL", "Repeated call with identical tool and arguments");
     }
     this.repeatedCalls.set(signature, count);
     this.toolCalls += 1;
-    return { allow: true, code: "OK", reason: "Loop 工具预算通过" };
+    return { allow: true, code: "OK", reason: "Tool call is within budget" };
   }
 
   observeAssistantUsage(input: { totalTokens: number; costUsd: number }): void {
@@ -57,13 +57,13 @@ export class LoopGuard {
   }
 
   shouldStop(pendingApprovalId?: string): StopDecision {
-    if (pendingApprovalId) return stop("AWAITING_APPROVAL", "工具调用正在等待人工审批");
-    if (this.turns >= this.budget.maxTurns) return stop("MAX_TURNS", "Agent Loop 已达到最大轮数");
-    if (this.toolCalls >= this.budget.maxToolCalls) return stop("MAX_TOOL_CALLS", "工具调用预算已耗尽");
-    if (this.totalTokens >= this.budget.maxTotalTokens) return stop("MAX_TOKENS", "Token 预算已耗尽");
-    if (this.costUsd >= this.budget.maxCostUsd) return stop("MAX_COST", "Cost 预算已耗尽");
-    if (Date.now() - this.startedAt >= this.budget.maxDurationMs) return stop("MAX_DURATION", "Agent Run 已超过总时限");
-    return { stop: false, code: "CONTINUE", reason: "预算允许继续" };
+    if (pendingApprovalId) return stop("AWAITING_APPROVAL", "Tool call is awaiting approval");
+    if (this.turns >= this.budget.maxTurns) return stop("MAX_TURNS", "Turn limit reached");
+    if (this.toolCalls >= this.budget.maxToolCalls) return stop("MAX_TOOL_CALLS", "Tool call budget exhausted");
+    if (this.totalTokens >= this.budget.maxTotalTokens) return stop("MAX_TOKENS", "Token budget exhausted");
+    if (this.costUsd >= this.budget.maxCostUsd) return stop("MAX_COST", "Cost budget exhausted");
+    if (Date.now() - this.startedAt >= this.budget.maxDurationMs) return stop("MAX_DURATION", "Run duration limit exceeded");
+    return { stop: false, code: "CONTINUE", reason: "Within budget" };
   }
 
   snapshot(): Record<string, number> {
@@ -77,7 +77,7 @@ export class LoopGuard {
   }
 }
 
-/** 单价表：与 config.model 的 *_per_million 字段同名，直接传进来即可。 */
+/** Per-million-token prices from the model configuration. */
 export interface TokenPrices {
   inputPerMillion: number;
   outputPerMillion: number;
@@ -93,20 +93,18 @@ export interface UsageWithCost {
 }
 
 /**
- * 累计进 Token 预算的只算"这一轮新算的那部分"：prompt + completion。
+ * Count newly processed prompt and completion tokens toward the token budget.
  *
- * 为什么不用 pi 报的 totalTokens：它等于 input + output + cacheRead + cacheWrite，
- * 而同一批 prompt 既进 input 又进 cacheWrite，等于一份上下文算了两遍；轮数一多，
- * 这个双份累加会先撞上 max_total_tokens，Agent 就被自己记的账拦在半路。
+ * pi's totalTokens includes input, output, cacheRead, and cacheWrite. Using that total can double-count
+ * cached prompt tokens and exhaust max_total_tokens prematurely.
  */
 export function freshTokensOf(usage: { input: number; output: number }): number {
   return usage.input + usage.output;
 }
 
 /**
- * 一次回复到底花了多少钱。模型侧报了就以它为准；
- * 离线脚本决策器（faux）算出的钱恒为 0，此时按单价自己折算，
- * 否则 MAX_COST 这条预算在课堂与 CI 里永远不会触发。
+ * Use the model's reported cost when available. The offline faux decider reports zero, so calculate its
+ * cost from configured prices to exercise MAX_COST in demos and CI.
  */
 export function costUsdOf(usage: UsageWithCost, prices: TokenPrices): number {
   if (usage.cost.total > 0) return usage.cost.total;

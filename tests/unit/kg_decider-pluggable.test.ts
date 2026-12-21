@@ -20,7 +20,7 @@ function traceTypes(harness: WorkspaceHarness, traceId: string, eventType: strin
 
 const DELIVERABLE = "artifacts/login-flow.md";
 
-/** 一步写交付物、同一条回复里自述完成——审批没批之前，这句自述就是"没有证据的话"。 */
+/** Request a write and claim delivery in the same reply. The claim lacks evidence until approval. */
 function writeThenClaim(content: string): ScriptedStep[] {
   return [
     {
@@ -30,13 +30,13 @@ function writeThenClaim(content: string): ScriptedStep[] {
   ];
 }
 
-describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", () => {
-  it("AC-1 auto 口径：任务配了离线脚本就走脚本，model_id 与标签都指着那份脚本", () => {
+describe("P4 decider selection and identity", () => {
+  it("AC-1 selects the task script in auto mode and identifies it in model_id and the label", () => {
     const harness = createWorkspaceHarness({ task: "understand" });
 
     const chosen = selection(harness.config, { requested: "auto", hasApiKey: true });
 
-    // auto 的含义是"离线优先"：就算密钥在，课堂与 CI 也不该顺手烧真模型。
+    // auto prefers the offline script even when a key is available, including in CI.
     expect(chosen.kind).toBe("scripted");
     expect(chosen.degraded).toBe(false);
     expect(chosen.script).toBe("understand-login.yaml");
@@ -44,13 +44,13 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
     expect(chosen.modelId).toBe("managed-script/decider");
   });
 
-  it("AC-2 mock 口径没有脚本可用时直接报 SCRIPT_REQUIRED，不拿真模型凑数", () => {
+  it("AC-2 returns SCRIPT_REQUIRED in mock mode without a script", () => {
     const harness = createWorkspaceHarness();
 
     expect(() => selectDecider(harness.config, { requested: "mock", hasApiKey: true })).toThrow(/SCRIPT_REQUIRED/);
   });
 
-  it("AC-3 real 口径在有密钥时连网关：选择说明里写清连的是哪个地址", () => {
+  it("AC-3 selects the gateway in real mode with credentials and reports its address", () => {
     const harness = createWorkspaceHarness({ task: "understand" });
 
     const chosen = selection(harness.config, { requested: "real", hasApiKey: true });
@@ -62,34 +62,34 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
     expect(deciderLabel(chosen)).toBe(`real:${chosen.modelId}`);
   });
 
-  it("AC-4 real 口径没密钥时降级，并且把降级写在脸上", () => {
+  it("AC-4 reports the fallback when real mode has no key", () => {
     const harness = createWorkspaceHarness({ task: "understand" });
     const apiKeyEnv = harness.config.gateway.apiKeyEnv;
 
     const chosen = selection(harness.config, { requested: "real", hasApiKey: false });
 
-    // degraded 这一位是给评估器看的：它要能区分"按要求跑了真模型"和"悄悄换成了脚本"。
+    // The evaluator uses degraded to distinguish a live run from a fallback.
     expect(chosen.kind).toBe("scripted");
     expect(chosen.degraded).toBe(true);
-    expect(chosen.reason).toContain(`${apiKeyEnv} 未设置`);
-    expect(chosen.reason).toContain("降级");
+    expect(chosen.reason).toContain(`${apiKeyEnv} is missing`);
+    expect(chosen.reason).toContain("Falling back");
   });
 
-  it("AC-5 real 口径既没密钥也没脚本可降级：显式失败，绝不换成 pi 自己的模型", () => {
+  it("AC-5 fails explicitly in real mode without credentials or a fallback script", () => {
     const harness = createWorkspaceHarness();
 
     expect(() => selectDecider(harness.config, { requested: "real", hasApiKey: false })).toThrow(/MODEL_UNAVAILABLE/);
-    // auto 口径同样无路可走时报错，并且把三条出路写在错误信息里。
+    // auto also fails when no option is available and lists three remedies.
     expect(() => selectDecider(harness.config, { requested: "auto", hasApiKey: false })).toThrow(/--script/);
   });
 
-  it("AC-6 口径拼错就报错，不许悄悄按 auto 处理", () => {
+  it("AC-6 rejects misspelled modes", () => {
     const harness = createWorkspaceHarness({ task: "understand" });
 
     expect(() => selection(harness.config, { requested: "reaal" as never, hasApiKey: true })).toThrow(/DECIDER_MODE/);
   });
 
-  it("AC-7 身份记账：一条 decider.selected，每步一条 decider.step", async () => {
+  it("AC-7 records decider.selected once and decider.step for each step", async () => {
     const harness = createWorkspaceHarness({ task: "understand" });
     const printed: string[] = [];
 
@@ -110,20 +110,20 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
     const selected = traceTypes(harness, result.trace_id, "decider.selected");
     const steps = traceTypes(harness, result.trace_id, "decider.step");
     expect(selected).toHaveLength(1);
-    // 这一趟是内存里的步骤在主事，标签就写"内联步骤"：账上写的必须是真正决策的那一份。
-    expect(selected[0]).toMatchObject({ label: "mock:(内联步骤)", kind: "scripted", degraded: false });
+    // Record the inline steps actually used for this run.
+    expect(selected[0]).toMatchObject({ label: "mock:(inline steps)", kind: "scripted", degraded: false });
     expect(steps.map((row) => row.step)).toEqual([1, 2, 3]);
     expect(result.decider.steps).toBe(3);
-    // 打印的行数与记账的行数一致：人看到的和数据库里的是同一件事。
+    // Every displayed step corresponds to a recorded event.
     expect(printed).toEqual([
-      expect.stringMatching(/^\[决策器\] mock:/),
-      expect.stringMatching(/^\[决策器 · 第1步\] mock:/),
-      expect.stringMatching(/^\[决策器 · 第2步\] mock:/),
-      expect.stringMatching(/^\[决策器 · 第3步\] mock:/),
+      expect.stringMatching(/^\[Decider\] mock:/),
+      expect.stringMatching(/^\[Decider · step 1\] mock:/),
+      expect.stringMatching(/^\[Decider · step 2\] mock:/),
+      expect.stringMatching(/^\[Decider · step 3\] mock:/),
     ]);
   });
 
-  it("AC-8 --script 点名的脚本优先于任务条目里配的那份", async () => {
+  it("AC-8 prefers a caller-specified --script over the task script", async () => {
     const harness = createWorkspaceHarness({ task: "understand" });
 
     const result = await runManagedAgent(harness.platform, {
@@ -131,7 +131,7 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
       userId: "trainer-1",
       tenantId: "tenant_a",
       roles: ["maintainer"],
-      // tasks.yaml 给 understand 配的是七步的 understand-login.yaml；点名这份两步的，跑出来就是两步。
+      // The two-step override replaces the seven-step understand-login.yaml script.
       scriptPath: "config/scripts/decider-override.yaml",
     });
 
@@ -140,7 +140,7 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
     expect(result.final_answer).toContain("说了算");
   });
 
-  it("AC-9 交付物回读：审批之前模型自述已写、审计里却没有成功的写入", async () => {
+  it("AC-9 distinguishes claimed delivery from audited writes before approval", async () => {
     const harness = createWorkspaceHarness({ task: "understand" });
 
     const result = await runManagedAgent(harness.platform, {
@@ -153,7 +153,7 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
 
     expect(result.stop.code).toBe("AWAITING_APPROVAL");
     expect(existsSync(join(harness.workspace, DELIVERABLE))).toBe(false);
-    // 模型自己说了路径，这一位为 true；但 delivered 只看审计，所以为 false。
+    // The final reply names the path, but delivered stays false until the audit records a write.
     expect(result.deliverable.model_claims).toBe(true);
     expect(result.deliverable.delivered).toBe(false);
     expect(result.deliverable.claim_without_evidence).toBe(true);
@@ -163,17 +163,17 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
     expect(result.deliverable.attempts[0]).toMatchObject({
       tool_name: "write_file",
       path: DELIVERABLE,
-      // 等审批不是失败，code 是这次拦停的原因码；审批单号也已经在账上。
+      // Pending approval has its own stop code and the audit includes the ticket ID.
       approval_id: expect.any(String),
     });
     expect(String(result.deliverable.attempts[0].evidence)).toMatch(/^audit:/);
-    // 回读的结果本身也要进 trace：交付物这件事不能只活在进程退出前的那段 stdout 里。
+    // Record the delivery verdict in the trace so it remains available after the process exits.
     const verified = traceTypes(harness, result.trace_id, "deliverable.verified");
     expect(verified).toHaveLength(1);
     expect(verified[0]).toMatchObject({ delivered: false, model_claims: true, claim_without_evidence: true });
   });
 
-  it("AC-10 审批之后重跑同一条口径：交付物有账可查，自述与审计对得上", async () => {
+  it("AC-10 verifies delivery against the audit after approval", async () => {
     const harness = createWorkspaceHarness({ task: "understand" });
     const content = "# 登录链路\n\nlogin 路由调 AuthService.verify，再由 TokenService 签发。\n";
 
@@ -187,7 +187,7 @@ describe("P4 决策器可插拔：换了脑袋必须说得出是谁在决策", (
     harness.store.decideApproval(result.pending_approval_id as string, "approve", "manager-1");
     await harness.runtime.executeApproval(result.pending_approval_id as string);
 
-    // 审批消费完，重新回读同一条 trace：这时审计里才有一行成功的写入。
+    // Read the same trace after consuming the approval. It now contains a successful write.
     const verification = verifyDeliverable(harness.store, {
       traceId: result.trace_id,
       task: { id: "understand", label: "任务一", deliverable: DELIVERABLE, approvers: harness.config.hitl.approvers },

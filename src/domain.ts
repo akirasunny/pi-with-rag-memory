@@ -12,7 +12,7 @@ export interface ExecutionContext {
   roles: string[];
   agentName: string;
   mode: ExecutionMode;
-  /** 这次运行打开的是哪个仓库。审批指纹要盖住它：批"往这个仓库写"不等于批"往任何仓库写"。 */
+  /** Bind approvals to the active workspace so authorizing a write in one repository cannot authorize it in another. */
   workspace?: string;
 }
 

@@ -7,13 +7,13 @@ export interface SandboxConfig {
   root: string;
   denyRead: string[];
   denyWrite: string[];
-  /** 允许例外：命中 deny_write 但落在这份名单里的路径放行。默认空，与只写 deny_write 时行为一致。 */
+  /** Paths on allow_write may override deny_write. The exception list defaults to empty. */
   allowWrite?: string[];
-  /** 单次文件读取进入结果的上限，单位是字符。 */
+  /** Maximum characters returned by a file read. */
   maxReadChars: number;
-  /** 单次命令输出进入结果的上限，单位是字符。 */
+  /** Maximum characters returned from command output. */
   maxOutputChars: number;
-  /** 子进程输出的采集兜底，单位是字节，只为防住一条把内存打满的命令。 */
+  /** Byte limit on subprocess capture to bound memory use. */
   maxCaptureBytes: number;
   commandTimeoutMs: number;
   killGraceMs: number;
@@ -42,17 +42,15 @@ export interface ExecResult {
 }
 
 /**
- * 仓库工具的边界。四类判定在同一个入口做完：路径是否落在工作区内、是否命中禁止读取清单、
- * 写操作是否命中禁止写入清单、以及是否落在允许例外名单里（deny_write 是整片封死，
- * allow_write 在其上开一个受控口子，例如只放行新增测试的目录）。
- * 符号链接用最近已存在祖先的 realpath 展开后再判定。
+ * Check workspace containment, denied reads, denied writes, and explicitly allowed write exceptions in
+ * one place. Resolve symlinks through the nearest existing ancestor before checking paths.
  */
 export class Sandbox {
   readonly root: string;
 
   constructor(private readonly config: SandboxConfig) {
-    // root 自己也要展开：macOS 的 /var 是指向 /private/var 的符号链接，
-    // 候选路径走 realpath 而 root 不走，会让工作区内的每个路径都被判成越界。
+    // Canonicalize the root too. On macOS /var points to /private/var, so comparing a canonical candidate
+    // with an unresolved root would reject valid paths.
     const resolved = resolve(config.root);
     this.root = existsSync(resolved) ? realpathSync.native(resolved) : resolved;
   }
@@ -93,16 +91,16 @@ export class Sandbox {
     const absolutePath = this.absolute(input);
     const real = this.canonical(absolutePath);
     if (!this.isInside(real)) {
-      return { code: "PATH_OUT_OF_WORKSPACE", reason: `路径 ${input} 解析到工作区 ${this.root} 之外` };
+      return { code: "PATH_OUT_OF_WORKSPACE", reason: `Path ${input} resolves outside workspace ${this.root}` };
     }
     const rel = this.relativeOf(real) || ".";
     if (matchesAny(rel, this.config.denyRead)) {
-      return { code: "PATH_DENY_READ", reason: `${rel} 在 deny_read 名单中` };
+      return { code: "PATH_DENY_READ", reason: `${rel} matches deny_read` };
     }
     if (options.write && matchesAny(rel, this.config.denyWrite)) {
-      // 允许例外优先：命中禁写但在 allow_write 名单内则放行，让“新增测试”这类受控写入成为可能。
+      // Allow listed exceptions within a denied subtree, such as the directory for new tests.
       if (!matchesAny(rel, this.config.allowWrite ?? [])) {
-        return { code: "PATH_DENY_WRITE", reason: `${rel} 在 deny_write 名单中` };
+        return { code: "PATH_DENY_WRITE", reason: `${rel} matches deny_write` };
       }
     }
     return undefined;
@@ -146,7 +144,7 @@ export class Sandbox {
           if (detached && child.pid) process.kill(-child.pid, signal);
           else child.kill(signal);
         } catch {
-          // 进程已经退出，无需处理
+          // The process has already exited.
         }
       };
 
@@ -186,7 +184,7 @@ export class Sandbox {
         resolvePromise({
           exit_code: exitCode,
           signal,
-          stdout: truncated ? `${stdout}\n[子进程输出超过 ${maxCaptureBytes} 字节采集上限，后续已丢弃]` : stdout,
+          stdout: truncated ? `${stdout}\n[Subprocess capture exceeded ${maxCaptureBytes} bytes. Remaining output was discarded.]` : stdout,
           stderr,
           truncated,
           timed_out: timedOut,

@@ -22,7 +22,7 @@ export interface Platform {
   registry: ToolRegistry;
   policy: PolicyEngine;
   runtime: ToolRuntime;
-  /** 长期记忆（OKF 知识包）。开跑前的回读与两件记忆工具共用这一个实例。 */
+  /** Pre-run recall and memory tools share this OKF bundle instance. */
   memory: OkfMemory;
   close(): Promise<void>;
 }
@@ -30,7 +30,7 @@ export interface Platform {
 export interface BuildPlatformOptions {
   configPath?: string;
   workspace?: string;
-  /** 点名要哪类任务；不给且给了 goal 时按关键词路由。两个都不给就是阶段二行为。 */
+  /** Select a task by ID or, if omitted, by goal keywords. Omitting both uses platform defaults. */
   task?: string;
   goal?: string;
 }
@@ -38,7 +38,7 @@ export interface BuildPlatformOptions {
 export async function buildPlatform(options: BuildPlatformOptions = {}): Promise<Platform> {
   const loaded = loadConfig(options.configPath);
   const selected = resolveTask(loaded, { taskId: options.task, goal: options.goal });
-  // 优先级：platform.yaml 的默认值 < 任务条目 < 命令行 --dir。
+  // Task settings override platform.yaml and --dir takes precedence over both.
   const config = selected
     ? applyTask(loaded, selected, options.workspace ? resolve(options.workspace) : undefined)
     : { ...loaded, sandbox: { ...loaded.sandbox, root: options.workspace ? resolve(options.workspace) : loaded.sandbox.root } };
@@ -47,7 +47,8 @@ export async function buildPlatform(options: BuildPlatformOptions = {}): Promise
   const policy = new PolicyEngine(config.policy, sandbox, config.hitl.gate);
   const registry = new ToolRegistry();
   for (const tool of createRepoTools(config, sandbox)) registry.register(tool);
-  // 原知识包归配置中的默认仓库；其他仓库的知识包并排存放，索引扫描不会跨项目。
+  // The configured default workspace owns the original bundle. Other workspaces use sibling bundles to
+  // isolate project indexes.
   const original = new Sandbox(loaded.sandbox).root;
   const projectId = createHash("sha256").update(sandbox.root).digest("hex");
   const bundle = sandbox.root === original ? config.memory.bundle : `${config.memory.bundle}-${projectId}`;
@@ -56,15 +57,15 @@ export async function buildPlatform(options: BuildPlatformOptions = {}): Promise
   for (const tool of createMemoryTools(memory, { requireConfirmation: config.memory.requireConfirmation })) {
     registry.register(tool);
   }
-  // rag_query 无条件注册（与记忆工具同理）：契约自检要求 RULES 里的每个键都能对上已注册工具，
-  // 不能按 enabled 条件注册。enabled=false 时由 handler 在调用时报明确错误，模型侧是否可见交给 allowlist。
+  // Register rag_query even when disabled so every RULES entry maps to a tool. The handler reports
+  // disabled queries and the allowlist controls model visibility.
   for (const tool of createRagTools(config.rag, sandbox)) registry.register(tool);
-  // 启动自检：契约本身有毛病（缺说明、缺上界、规则指向不存在的字段）就在装配这一步炸，
-  // 而不是等模型跑到第 5 轮、被一条永远不生效的规则放过去之后才发现。
+  // Check descriptions, bounds, and rule field references during assembly so invalid contracts fail at
+  // startup.
   const problems = verifyContracts(registry.list());
   if (problems.length > 0) {
     throw new Error(
-      `CONTRACT_SELF_CHECK_FAILED: 工具契约自检未通过\n${problems.map((item) => `  - ${item}`).join("\n")}`,
+      `CONTRACT_SELF_CHECK_FAILED: invalid tool contracts\n${problems.map((item) => `  - ${item}`).join("\n")}`,
     );
   }
   const runtime = new ToolRuntime(

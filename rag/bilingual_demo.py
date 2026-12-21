@@ -1,4 +1,4 @@
-"""同一代混合语料上的中英文治理查询与跨语言证据验收。"""
+"""Verify governed English and Chinese queries and cross-language evidence on the same index generation."""
 import argparse
 import json
 import os
@@ -29,12 +29,12 @@ def governed(question, language, minutes, corpus, store, doc_type=None):
         env={**os.environ, "RAG_STORE_DIR": str(store)})
     if not output.startswith("OK · OK"):
         raise RuntimeError(output)
-    answer = output.split("【回答】\n")[1].split("\n【引用来源追溯】")[0].strip()
+    answer = output.split("Answer:\n")[1].split("\nCited sources:")[0].strip()
     pattern = rf"\b{minutes}\s+minutes?\b" if language == "en" else rf"{minutes}\s*分钟"
     if not re.search(pattern, answer, re.I) or (language == "en" and re.search(r"[\u4e00-\u9fff]", answer)):
         raise ValueError(f"Unexpected {language} answer: {answer}")
     cited = []
-    for match in re.finditer(r"^\[(\d+)\] (.+?) § (.+?) \(score [^)]+\)\n    (.*?)(?=\n\[\d+\] |\n用 audit|\Z)",
+    for match in re.finditer(r"^\[(\d+)\] (.+?) § (.+?) \(score [^)]+\)\n    (.*?)(?=\n\[\d+\] |\nInspect this call with audit|\Z)",
                              output, re.M | re.S):
         number, file, heading, snippet = match.groups()
         required_file = {"doc": CN, "web": EN}.get(doc_type)

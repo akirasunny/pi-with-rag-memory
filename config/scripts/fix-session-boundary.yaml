@@ -1,6 +1,5 @@
-# 离线决策脚本：任务二"让失败的会话到期用例变绿"。
-# 顺序就是这类任务的工作简报：拿基线 → 读红用例与实现 → 打补丁 → 复跑 → 看差异。
-# 打补丁那一步要人工审批；补丁的原文写在这里，等于"改什么"在开工前就摆给人看。
+# Offline session-expiry repair. Run the baseline, read the failing tests and implementation, apply the
+# patch, rerun the tests, and inspect the diff. The script includes the exact patch for approval.
 steps:
   - text: "先跑一次测试拿基线，看红在哪几条。"
     tool_calls:
@@ -22,8 +21,8 @@ steps:
         args:
           path: src/auth/session-policy.ts
           edits:
-            # oldText 要与文件逐字一致，所以从函数签名那一行起写：
-            # 块标量按第一行的缩进定基线，后面两行多出来的两个空格才会被保留下来。
+            # Start at the function signature so the YAML block preserves the body indentation
+            # and oldText matches the source exactly.
             - oldText: |-
                 export function isSessionExpired(session: ExpiringSession, now: Date): boolean {
                   const expiresOn = session.expiresAt.slice(0, 10);

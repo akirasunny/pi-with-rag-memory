@@ -5,16 +5,15 @@ export interface ClipResult {
 }
 
 /**
- * 从头保留 maxChars 个字符。截断单位取字符而不是字节，也不引 pi 的 truncateHead：
- * 它的口径是"行数 + 字节数"两个上限（truncate.d.ts:4-8），本节要把工具输出与
- * Agent 历史统一到同一个度量上，§P3 复用同一个函数。
+ * Keep the first maxChars characters. Tool output and agent history use the same character measure. pi's
+ * truncateHead instead limits lines and bytes (truncate.d.ts:4-8).
  */
 export function clipHead(value: string, maxChars: number): ClipResult {
   if (value.length <= maxChars) return { text: value, truncated: false, total_chars: value.length };
   return { text: value.slice(0, maxChars), truncated: true, total_chars: value.length };
 }
 
-/** 整行为单位裁剪，绝不返回半行；至少保留一行，否则压缩过的单行文件会返回空内容。 */
+/** Clip at whole-line boundaries and keep at least one line so a minified file still returns content. */
 export function clipLinesHead(lines: string[], maxChars: number): { lines: string[]; truncated: boolean } {
   const kept: string[] = [];
   let used = 0;

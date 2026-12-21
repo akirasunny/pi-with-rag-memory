@@ -1,0 +1,1077 @@
+{
+  "corpus_tree": "bdc964763a23676a7c51258d5a12dc028b922c18",
+  "index": {
+    "generation": "c52e58773d154488968d173a91138c37",
+    "embedding_model": "BAAI/bge-small-zh-v1.5",
+    "dimension": 512,
+    "node_count": 36
+  },
+  "chunk_size": 384,
+  "chunk_overlap": 0,
+  "tokenizer_version": 2,
+  "doc_type": null,
+  "top_k": 5,
+  "candidate_k": 20,
+  "rrf_k": 60,
+  "weights": [
+    1,
+    1
+  ],
+  "generation_enabled": false,
+  "versions": {
+    "fastembed": "0.8.1",
+    "jieba": "0.42.1",
+    "rank-bm25": "0.2.2",
+    "llama-index-core": "0.14.25"
+  },
+  "chunks": {
+    "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e": {
+      "file": "app/auth.py",
+      "heading": "(整文件)"
+    },
+    "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea": {
+      "file": "app/config.py",
+      "heading": "(整文件)"
+    },
+    "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b": {
+      "file": "app/session.py",
+      "heading": "(整文件)"
+    },
+    "3c8d18eb419c9f298ae16d88b28ce0f828585b0672f11a4f3b7694bb8d05892d": {
+      "file": "docs/faq.md",
+      "heading": "常见问题（FAQ）"
+    },
+    "f8278657f3ff3c987396f413e08315baca18c4e2154fcdb666207d9c2a96bb77": {
+      "file": "docs/faq.md",
+      "heading": "常见问题（FAQ） > 用户反馈\"登录状态老是掉\""
+    },
+    "d8c1b53108354565e1caa072c141e6562337b6b1b35bc56b68d3d592305f1f9e": {
+      "file": "docs/faq.md",
+      "heading": "常见问题（FAQ） > 能否把有效期改长一点"
+    },
+    "beaecfbbfe9b4f0ba67e362699db85e067458e20b92b22f078700764d5d34e2c": {
+      "file": "docs/faq.md",
+      "heading": "常见问题（FAQ） > 忘记测试命令怎么办"
+    },
+    "5ae62597d44e743f54caa3df26855b50022d0215008666b8110a98adb66831a2": {
+      "file": "docs/payment-session.md",
+      "heading": "支付会话规则"
+    },
+    "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497": {
+      "file": "docs/payment-session.md",
+      "heading": "支付会话规则 > 有效期长度"
+    },
+    "9404b2402de841a29897c1728e8554f0353abd29406a7cd314b3529eff7cde57": {
+      "file": "docs/payment-session.md",
+      "heading": "支付会话规则 > 到期边界"
+    },
+    "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf": {
+      "file": "docs/payment-session.md",
+      "heading": "支付会话规则 > 与登录会话的区别"
+    },
+    "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c": {
+      "file": "docs/session-rules.md",
+      "heading": "登录会话有效期规则"
+    },
+    "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a": {
+      "file": "docs/session-rules.md",
+      "heading": "登录会话有效期规则 > 有效期长度"
+    },
+    "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e": {
+      "file": "docs/session-rules.md",
+      "heading": "登录会话有效期规则 > 到期边界"
+    },
+    "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445": {
+      "file": "docs/session-rules.md",
+      "heading": "登录会话有效期规则 > 续期"
+    },
+    "75b47d1645d8c5bdfe64740a061f1174883ab4b9a5899c7468c335e3049976a4": {
+      "file": "docs/session-rules.md",
+      "heading": "登录会话有效期规则 > 不适用范围"
+    },
+    "e7c55ccd37f87cf4ad26dbcc9d3a4e9488680735fc02f57d539dfdf728bddd08": {
+      "file": "docs/testing-guide.md",
+      "heading": "login_demo 测试指南"
+    },
+    "dfbad7ed4de3ea415c8f30f799496780f60edeb8ab3c2a1688d91733f1daf50f": {
+      "file": "docs/testing-guide.md",
+      "heading": "login_demo 测试指南 > 测试入口"
+    },
+    "10ce27626ba1624f6ccdcc78131cb1a7dfdf717202f15ee341dd357f338b78d6": {
+      "file": "docs/testing-guide.md",
+      "heading": "login_demo 测试指南 > 关键用例"
+    },
+    "ec61e2a00a353be385976289fef7500da5990eab4f5c1392fb4769ea18049a14": {
+      "file": "docs/testing-guide.md",
+      "heading": "login_demo 测试指南 > 提交前检查"
+    },
+    "956d3438f9e16396c7de02243e6aae3979cb73fcb3c91063e5a0ad94642387b1": {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问"
+    },
+    "50dfd9898fe09477a991e8627c415ebb7b64dd6ec47bde230d311d432f1b6474": {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 现象"
+    },
+    "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1": {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 排查"
+    },
+    "6b11e4c6df262000bb9b1bf0c56c93dca0510888d1f73525a953d1cada6eec34": {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 修复"
+    },
+    "b4832ab7e821a1e1b9ff7df1104af895a3da60992917636897674f0415097aad": {
+      "file": "history/2026-09-12-expiry-bug.md",
+      "heading": "故障记录 2026-09-12：到期那一刻仍然可以访问 > 结论"
+    },
+    "bc6ca94a0a902cfa07a66a40d2d63685f9a07d44e6be4cae8f8f9271defd1b54": {
+      "file": "history/2026-10-06-logout-request.md",
+      "heading": "需求讨论 2026-10-06：增加退出登录功能"
+    },
+    "47bca2a823a1a7fc8b0dac6fe351990553c5fa35fd84be816e96849a9154bcd1": {
+      "file": "history/2026-10-06-logout-request.md",
+      "heading": "需求讨论 2026-10-06：增加退出登录功能 > 背景"
+    },
+    "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc": {
+      "file": "history/2026-10-06-logout-request.md",
+      "heading": "需求讨论 2026-10-06：增加退出登录功能 > 需要改的地方"
+    },
+    "9f917553f47e899ac56ab156e1b73841075904a56714f987faad84754e114f1b": {
+      "file": "history/2026-10-06-logout-request.md",
+      "heading": "需求讨论 2026-10-06：增加退出登录功能 > 验收标准"
+    },
+    "4ebaf369bc96b6e4f9328179254e84e7cdedaced308c953f7d50629028c28141": {
+      "file": "history/2026-10-06-logout-request.md",
+      "heading": "需求讨论 2026-10-06：增加退出登录功能 > 未决问题"
+    },
+    "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8": {
+      "file": "pdf/PRD-login-2.5.0.pdf",
+      "heading": "p. 1"
+    },
+    "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3": {
+      "file": "tables/session-matrix.csv",
+      "heading": ""
+    },
+    "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7": {
+      "file": "web/release-notes-2.4.0.html",
+      "heading": "login_demo v2.4.0 发布说明"
+    },
+    "d739f6a63812b5bd02fe9cf9f4eeca01a1081b483abb989c0f9b726f4bffb2d7": {
+      "file": "web/release-notes-2.4.0.html",
+      "heading": "login_demo v2.4.0 发布说明 > 变更内容"
+    },
+    "6fbdc466c48cf72cf15fd21be9a3747882687644690d7f41c136bbb7da3b63cf": {
+      "file": "web/release-notes-2.4.0.html",
+      "heading": "login_demo v2.4.0 发布说明 > 升级注意"
+    },
+    "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0": {
+      "file": "web/release-notes-2.4.0.html",
+      "heading": "login_demo v2.4.0 发布说明 > 已知问题"
+    }
+  },
+  "evidence_node_ids": {
+    "login_duration": [
+      "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+      "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a"
+    ],
+    "expiry_boundary": [
+      "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+      "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e"
+    ],
+    "payment_duration": [
+      "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+      "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497"
+    ],
+    "release_duration": [
+      "d739f6a63812b5bd02fe9cf9f4eeca01a1081b483abb989c0f9b726f4bffb2d7"
+    ],
+    "incident_boundary": [
+      "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1"
+    ],
+    "draft_logout": [
+      "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8"
+    ],
+    "implemented_logout": [
+      "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e"
+    ]
+  },
+  "queries": [
+    {
+      "pair": "login_ttl",
+      "language": "en",
+      "question": "What is the validity period of a login session in minutes?",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.5680712733438333
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.5663028170974018
+          },
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 0.563163527764731
+          },
+          {
+            "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+            "score": 0.5551833597283232
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.5537561457013287
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 6.4130570725784075
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 5.137917876423307
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 2.8322233182575847
+          },
+          {
+            "node_id": "e7c55ccd37f87cf4ad26dbcc9d3a4e9488680735fc02f57d539dfdf728bddd08",
+            "score": 2.5745357543682474
+          },
+          {
+            "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+            "score": 2.33866707504821
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.03200204813108039
+          },
+          {
+            "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+            "score": 0.031009615384615385
+          },
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.029211087420042643
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.029083245521601686
+          },
+          {
+            "node_id": "d8c1b53108354565e1caa072c141e6562337b6b1b35bc56b68d3d592305f1f9e",
+            "score": 0.02797339593114241
+          }
+        ]
+      }
+    },
+    {
+      "pair": "login_ttl",
+      "language": "zh",
+      "question": "登录会话的有效期是多少分钟？",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.7501932557486639
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.6767750545654069
+          },
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 0.675157380640729
+          },
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.669989303228396
+          },
+          {
+            "node_id": "75b47d1645d8c5bdfe64740a061f1174883ab4b9a5899c7468c335e3049976a4",
+            "score": 0.6569133832251081
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 5.771548642068997
+          },
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 4.230062730645207
+          },
+          {
+            "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+            "score": 3.69479985066856
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 3.2235264449852212
+          },
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 2.8104829572387002
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.032018442622950824
+          },
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 0.03125763125763126
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.031054405392392875
+          },
+          {
+            "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+            "score": 0.03057889822595705
+          },
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 0.03047794966520434
+          }
+        ]
+      }
+    },
+    {
+      "pair": "login_ttl_and_boundary",
+      "language": "en",
+      "question": "How many minutes is a login session valid for, and is it still valid at the exact expiry time?",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.649861483567308
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.6456993237305404
+          },
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 0.6350116925835688
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.6217538757472011
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.6197110061208372
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 17.13960756196846
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 11.34879111632207
+          },
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 6.4130570725784075
+          },
+          {
+            "node_id": "e7c55ccd37f87cf4ad26dbcc9d3a4e9488680735fc02f57d539dfdf728bddd08",
+            "score": 2.5745357543682474
+          },
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 2.3731947443510224
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.03225806451612903
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.03055037313432836
+          },
+          {
+            "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+            "score": 0.030303030303030304
+          },
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.03009207275993712
+          },
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 0.02976190476190476
+          }
+        ]
+      }
+    },
+    {
+      "pair": "login_ttl_and_boundary",
+      "language": "zh",
+      "question": "登录会话的有效期是多少分钟？到期边界怎么处理？",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 0.7322675893750709
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.7266093458506967
+          },
+          {
+            "node_id": "9404b2402de841a29897c1728e8554f0353abd29406a7cd314b3529eff7cde57",
+            "score": 0.708176284588145
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.677963833141306
+          },
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.6682838108344901
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 12.25453058472949
+          },
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 4.230062730645207
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 3.942288816014498
+          },
+          {
+            "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+            "score": 3.69479985066856
+          },
+          {
+            "node_id": "f8278657f3ff3c987396f413e08315baca18c4e2154fcdb666207d9c2a96bb77",
+            "score": 3.6192652236605216
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 0.03131881575727918
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.03128054740957967
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.030117753623188408
+          },
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 0.03009207275993712
+          },
+          {
+            "node_id": "9404b2402de841a29897c1728e8554f0353abd29406a7cd314b3529eff7cde57",
+            "score": 0.029957522915269395
+          }
+        ]
+      }
+    },
+    {
+      "pair": "payment_ttl",
+      "language": "en",
+      "question": "How many minutes is a payment session valid for?",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 0.6118821137617044
+          },
+          {
+            "node_id": "9404b2402de841a29897c1728e8554f0353abd29406a7cd314b3529eff7cde57",
+            "score": 0.5930090137011083
+          },
+          {
+            "node_id": "5ae62597d44e743f54caa3df26855b50022d0215008666b8110a98adb66831a2",
+            "score": 0.5896768329146995
+          },
+          {
+            "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+            "score": 0.5715011816380126
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.568733362656881
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 6.4844570042773215
+          },
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 6.4130570725784075
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 4.737382665394536
+          },
+          {
+            "node_id": "dfbad7ed4de3ea415c8f30f799496780f60edeb8ab3c2a1688d91733f1daf50f",
+            "score": 1.0092516453422042
+          },
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 0.9002320264667072
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.03125763125763126
+          },
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 0.030017921146953404
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 0.029906956136464335
+          },
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 0.029551337359792925
+          },
+          {
+            "node_id": "5ae62597d44e743f54caa3df26855b50022d0215008666b8110a98adb66831a2",
+            "score": 0.029206349206349208
+          }
+        ]
+      }
+    },
+    {
+      "pair": "payment_ttl",
+      "language": "zh",
+      "question": "支付会话的有效期是多少分钟？",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 0.7284588002685789
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.6564364591472656
+          },
+          {
+            "node_id": "9404b2402de841a29897c1728e8554f0353abd29406a7cd314b3529eff7cde57",
+            "score": 0.6360782284029153
+          },
+          {
+            "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+            "score": 0.619345863477262
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.5842269524063213
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 7.195505274601687
+          },
+          {
+            "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+            "score": 5.445396974365881
+          },
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 4.866591375115144
+          },
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 4.230062730645207
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 3.2235264449852212
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "b95faf45eee4a4ab3d387d21f0fb025cb97a3f1b2cd898fabc7bd8045739e497",
+            "score": 0.032266458495966696
+          },
+          {
+            "node_id": "ef461035212bf2ffe5406742c769ca24eb693da9d2c094ab71df4e5e5ebd72cf",
+            "score": 0.031754032258064516
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.0315136476426799
+          },
+          {
+            "node_id": "9404b2402de841a29897c1728e8554f0353abd29406a7cd314b3529eff7cde57",
+            "score": 0.031024531024531024
+          },
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 0.030886196246139225
+          }
+        ]
+      }
+    },
+    {
+      "pair": "release_ttl",
+      "language": "en",
+      "question": "What login session lifetime in minutes did the v2.4.0 release notes report?",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.7337417752207407
+          },
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 0.7048035872842985
+          },
+          {
+            "node_id": "d739f6a63812b5bd02fe9cf9f4eeca01a1081b483abb989c0f9b726f4bffb2d7",
+            "score": 0.6618796851040968
+          },
+          {
+            "node_id": "6fbdc466c48cf72cf15fd21be9a3747882687644690d7f41c136bbb7da3b63cf",
+            "score": 0.653697851682407
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.6475726936840359
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 10.588110488318618
+          },
+          {
+            "node_id": "c74f49cc92535eceb3b7512622a4739037ecdd6b67f6072ca71d2793316de2ea",
+            "score": 6.4130570725784075
+          },
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 5.548897109964813
+          },
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 5.067183190820945
+          },
+          {
+            "node_id": "d739f6a63812b5bd02fe9cf9f4eeca01a1081b483abb989c0f9b726f4bffb2d7",
+            "score": 2.6186183602004647
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.03278688524590164
+          },
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 0.03200204813108039
+          },
+          {
+            "node_id": "d739f6a63812b5bd02fe9cf9f4eeca01a1081b483abb989c0f9b726f4bffb2d7",
+            "score": 0.03125763125763126
+          },
+          {
+            "node_id": "b67200bb6fa71496944e7eda7851afe0d8adaa1534ab936df4c3ed61b13dce2c",
+            "score": 0.029631255487269532
+          },
+          {
+            "node_id": "50dfd9898fe09477a991e8627c415ebb7b64dd6ec47bde230d311d432f1b6474",
+            "score": 0.029418126757516764
+          }
+        ]
+      }
+    },
+    {
+      "pair": "release_ttl",
+      "language": "zh",
+      "question": "v2.4.0 发布说明记载的登录会话有效期是多少分钟？",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.7064326684812406
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.6954861349461395
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.6529711146145418
+          },
+          {
+            "node_id": "b4832ab7e821a1e1b9ff7df1104af895a3da60992917636897674f0415097aad",
+            "score": 0.6450903712471788
+          },
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.6371242308259725
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 18.11349909980564
+          },
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 6.347323125561987
+          },
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 5.771548642068997
+          },
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 5.548897109964813
+          },
+          {
+            "node_id": "d739f6a63812b5bd02fe9cf9f4eeca01a1081b483abb989c0f9b726f4bffb2d7",
+            "score": 4.36640030341735
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.03278688524590164
+          },
+          {
+            "node_id": "e664264ca9c31d6a005565c256f0677cf5d6eae342faa2d6a661d71ef2fbd47a",
+            "score": 0.030834914611005692
+          },
+          {
+            "node_id": "d739f6a63812b5bd02fe9cf9f4eeca01a1081b483abb989c0f9b726f4bffb2d7",
+            "score": 0.029877369007803793
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.02976190476190476
+          },
+          {
+            "node_id": "6b5bf24decdd39db0a23d46cb6b9e45d086157cf79fe8d85ef3427c38746ecf3",
+            "score": 0.02976190476190476
+          }
+        ]
+      }
+    },
+    {
+      "pair": "incident_boundary",
+      "language": "en",
+      "question": "In the September 12, 2026 incident, which comparison still accepted a login session at the exact expiry time?",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.67577645478694
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.6574593432134105
+          },
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.6540630186006935
+          },
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 0.6398503582132032
+          },
+          {
+            "node_id": "b4832ab7e821a1e1b9ff7df1104af895a3da60992917636897674f0415097aad",
+            "score": 0.6380158008468253
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "956d3438f9e16396c7de02243e6aae3979cb73fcb3c91063e5a0ad94642387b1",
+            "score": 8.330868001175132
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 7.561909966939566
+          },
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 4.928018963128855
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 3.7281537277742647
+          },
+          {
+            "node_id": "bc6ca94a0a902cfa07a66a40d2d63685f9a07d44e6be4cae8f8f9271defd1b54",
+            "score": 3.5247152446538554
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.031746031746031744
+          },
+          {
+            "node_id": "956d3438f9e16396c7de02243e6aae3979cb73fcb3c91063e5a0ad94642387b1",
+            "score": 0.030679156908665108
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.030621785881252923
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.030117753623188408
+          },
+          {
+            "node_id": "68b6f6efe60ff0142ede2150e33b555fc4af0520ddef6c9bd10d58b7437da445",
+            "score": 0.029726775956284153
+          }
+        ]
+      }
+    },
+    {
+      "pair": "incident_boundary",
+      "language": "zh",
+      "question": "2026-09-12 的故障记录里，哪个比较条件让登录会话在到期时刻仍然有效？",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "b4832ab7e821a1e1b9ff7df1104af895a3da60992917636897674f0415097aad",
+            "score": 0.7320182082166076
+          },
+          {
+            "node_id": "50dfd9898fe09477a991e8627c415ebb7b64dd6ec47bde230d311d432f1b6474",
+            "score": 0.6717244696917191
+          },
+          {
+            "node_id": "956d3438f9e16396c7de02243e6aae3979cb73fcb3c91063e5a0ad94642387b1",
+            "score": 0.6594177584963716
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.6540284485196676
+          },
+          {
+            "node_id": "b2d5c6a8a0392f348453bb4ddea7a9d20de284f4bd546b1c27f391de52a907a1",
+            "score": 0.631939259909657
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "956d3438f9e16396c7de02243e6aae3979cb73fcb3c91063e5a0ad94642387b1",
+            "score": 24.49741677403469
+          },
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 7.542714445273617
+          },
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 7.170388582539957
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 6.675444965033738
+          },
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 6.5730557432009045
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "956d3438f9e16396c7de02243e6aae3979cb73fcb3c91063e5a0ad94642387b1",
+            "score": 0.032266458495966696
+          },
+          {
+            "node_id": "3c740f6e922fd1bdae9141a4d81a28c65cd7807c661519fa39627ffca774582b",
+            "score": 0.03125
+          },
+          {
+            "node_id": "d8db3093e52941864af45a6daae964ca2f646ef7657c08411642b53e4cf3dd1e",
+            "score": 0.030834914611005692
+          },
+          {
+            "node_id": "50dfd9898fe09477a991e8627c415ebb7b64dd6ec47bde230d311d432f1b6474",
+            "score": 0.029827662395050816
+          },
+          {
+            "node_id": "6b11e4c6df262000bb9b1bf0c56c93dca0510888d1f73525a953d1cada6eec34",
+            "score": 0.029418126757516764
+          }
+        ]
+      }
+    },
+    {
+      "pair": "logout_draft_and_implementation",
+      "language": "en",
+      "question": "When does the v2.5.0 draft require the token to become invalid after logout, and what does the current logout() implementation actually do?",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 0.6559771840223915
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 0.6379522271043606
+          },
+          {
+            "node_id": "9f917553f47e899ac56ab156e1b73841075904a56714f987faad84754e114f1b",
+            "score": 0.6236231660172141
+          },
+          {
+            "node_id": "bc6ca94a0a902cfa07a66a40d2d63685f9a07d44e6be4cae8f8f9271defd1b54",
+            "score": 0.6144402477917412
+          },
+          {
+            "node_id": "47bca2a823a1a7fc8b0dac6fe351990553c5fa35fd84be816e96849a9154bcd1",
+            "score": 0.6037131902210757
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 8.80105464236011
+          },
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 7.967503787007532
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 7.169760007250169
+          },
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 6.293658779243803
+          },
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 5.186180194412095
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 0.03278688524590164
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 0.03200204813108039
+          },
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 0.030834914611005692
+          },
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 0.03055037313432836
+          },
+          {
+            "node_id": "524804d95f79b23768e85a3516777598d630f0ba35cb96462217033c32cb44c7",
+            "score": 0.029877369007803793
+          }
+        ]
+      }
+    },
+    {
+      "pair": "logout_draft_and_implementation",
+      "language": "zh",
+      "question": "v2.5.0 草稿要求退出登录后令牌何时失效？当前实现的 logout() 实际会做什么？",
+      "rankings": {
+        "vector": [
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 0.6618050765901894
+          },
+          {
+            "node_id": "47bca2a823a1a7fc8b0dac6fe351990553c5fa35fd84be816e96849a9154bcd1",
+            "score": 0.6433711518730975
+          },
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 0.6310910600558619
+          },
+          {
+            "node_id": "9f917553f47e899ac56ab156e1b73841075904a56714f987faad84754e114f1b",
+            "score": 0.6241462514701152
+          },
+          {
+            "node_id": "4ebaf369bc96b6e4f9328179254e84e7cdedaced308c953f7d50629028c28141",
+            "score": 0.6233402181080432
+          }
+        ],
+        "bm25": [
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 15.193031616364674
+          },
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 12.568780675186247
+          },
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 6.819438405445886
+          },
+          {
+            "node_id": "10ce27626ba1624f6ccdcc78131cb1a7dfdf717202f15ee341dd357f338b78d6",
+            "score": 6.061791825199181
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 5.727529373047128
+          }
+        ],
+        "hybrid": [
+          {
+            "node_id": "cbd6ff2b9dc68516f1b931bcf386fa4e49508f3fa9674accb0ec447cfb5d2ef8",
+            "score": 0.03252247488101534
+          },
+          {
+            "node_id": "ad6f4e14da3ddffcecb2e26cad7e7a9bcca0e3259bb3b43b553bfb7688290edc",
+            "score": 0.031746031746031744
+          },
+          {
+            "node_id": "627d8f314e8e59424bf16d6520463c9152964abbb46fa5a5747b9ac6b068e6a0",
+            "score": 0.03131881575727918
+          },
+          {
+            "node_id": "c8bca604c9a9532c3b809e2b8a2f547f7f57c3d00bc68a46040285411aff987e",
+            "score": 0.030536130536130537
+          },
+          {
+            "node_id": "9f917553f47e899ac56ab156e1b73841075904a56714f987faad84754e114f1b",
+            "score": 0.030117753623188408
+          }
+        ]
+      }
+    }
+  ]
+}

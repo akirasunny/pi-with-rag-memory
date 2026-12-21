@@ -20,8 +20,8 @@ function auditCodes(harness: WorkspaceHarness, traceId: string): string[] {
     .map((row) => `${String(row.event_type)}:${String(row.tool_name)}:${String(row.code)}`);
 }
 
-describe("契约第一层：能写进 schema 的边界都写在 schema 里", () => {
-  it("行号与条数边界由参数定义给出，文案点名到字段并说清合格长什么样", async () => {
+describe("Schema bounds in tool contracts", () => {
+  it("declares line and count bounds and identifies valid values in feedback", async () => {
     const harness = repo();
     const traceId = "trace-contract-bounds";
     const tooMany = await harness.invoke("read_file", { path: "README.md", limit: 99_999 }, { traceId });
@@ -30,25 +30,25 @@ describe("契约第一层：能写进 schema 的边界都写在 schema 里", () 
     const help = String(tooMany.content);
     expect(help).toContain("limit");
     expect(help).toContain("≤ 2000");
-    expect(help).toContain("只改上面点名的字段");
-    // 越界的读取一次文件都没打开：账上只有 policy_decision。
+    expect(help).toContain("Correct only the named field");
+    // An out-of-range read produces only a policy_decision and never opens the file.
     expect(auditCodes(harness, traceId)).toEqual(["policy_decision:read_file:INVALID_ARGUMENT"]);
   });
 
-  it("类型写错由上游顺手纠正，我们不再造第二个校验器", async () => {
+  it("uses upstream type conversion", async () => {
     const harness = repo();
-    // 字符串 "2" 进不来整数栏位这件事，上游的 Convert 会先把它折成 2；
-    // 契约层因此不必自己实现一遍类型强转，只需要盯住语义。
+    // Upstream Convert coerces the string "2" into an integer. The contract layer handles semantic
+    // validation.
     const coerced = await harness.invoke("read_file", { path: "README.md", limit: "2" });
 
     expect(coerced.ok).toBe(true);
-    expect(String(coerced.content)).toContain("显示 1-2");
-    expect(String(coerced.content)).toContain("续读用 offset=3");
+    expect(String(coerced.content)).toContain("showing 1-2");
+    expect(String(coerced.content)).toContain("continue at offset=3");
   });
 });
 
-describe("契约第二层：schema 表达不了的语义规则", () => {
-  it("绝对路径即使真实存在，也照样被挡在门口", async () => {
+describe("Semantic tool contract rules", () => {
+  it("rejects absolute paths even when the file exists", async () => {
     const harness = repo();
     const traceId = "trace-contract-absolute";
     const absolute = `${harness.workspace}/README.md`;
@@ -57,17 +57,18 @@ describe("契约第二层：schema 表达不了的语义规则", () => {
     const denied = await harness.invoke("read_file", { path: absolute }, { traceId });
 
     expect(denied).toMatchObject({ ok: false, code: "CONTRACT_PATH_MUST_BE_RELATIVE" });
-    expect(String(denied.content)).toContain("相对工作区根目录");
+    expect(String(denied.content)).toContain("relative to the workspace root");
     expect(auditCodes(harness, traceId)).toEqual(["policy_decision:read_file:CONTRACT_PATH_MUST_BE_RELATIVE"]);
   });
 
-  it("目录当文件读、glob 以 / 开头，都被点名指出改法", async () => {
+  it("explains how to correct a directory read and a rooted glob", async () => {
     const harness = repo();
     const directory = await harness.invoke("read_file", { path: "src/routes/" });
     expect(directory).toMatchObject({ ok: false, code: "CONTRACT_PATH_IS_DIRECTORY" });
     expect(String(directory.content)).toContain("read_directory");
 
-    // 契约层只做纯参数判断，不碰文件系统：路径没写错、但它其实是个目录时，事实由文件系统回答。
+    // The contract inspects arguments without filesystem access. The filesystem determines whether a
+    // syntactically valid path is a directory.
     const withoutSlash = await harness.invoke("read_file", { path: "src/routes" });
     expect(withoutSlash.code).toBe("TOOL_EXECUTION_FAILED");
     expect(String(withoutSlash.content)).toContain("EISDIR");
@@ -76,12 +77,12 @@ describe("契约第二层：schema 表达不了的语义规则", () => {
     expect(impossible).toMatchObject({ ok: false, code: "CONTRACT_GLOB_NEVER_MATCHES" });
     expect(String(impossible.content)).toContain("**/*.ts");
 
-    // 去掉开头的 / 之后，同一个 pattern 立刻命中文件：契约给的改法是真能用的。
+    // The same glob matches files after removing its leading slash.
     const fixed = await harness.invoke("list_files", { pattern: "**/*.ts" });
     expect(String(fixed.content)).toContain("src/routes/login.ts");
   });
 
-  it("整批空操作的补丁不配占用一次审批", async () => {
+  it("rejects a batch of no-op edits before requesting approval", async () => {
     const harness = repo();
     const noop = await harness.invoke("apply_patch", {
       path: "README.md",
@@ -92,7 +93,7 @@ describe("契约第二层：schema 表达不了的语义规则", () => {
     expect(noop.approvalId).toBeUndefined();
   });
 
-  it("literal: true 时同一串字符就按字面量搜，语义规则不多管闲事", async () => {
+  it("searches the same pattern literally when literal is true", async () => {
     const harness = repo();
     harness.write("src/odd.ts", "const broken = \"([unclosed\";\n");
 
@@ -105,7 +106,7 @@ describe("契约第二层：schema 表达不了的语义规则", () => {
   });
 });
 
-describe("契约自检：契约自己有毛病就在装配时炸", () => {
+describe("Contract validation during assembly", () => {
   function productionTools(): RegisteredTool[] {
     return repo().registry.list();
   }
@@ -116,11 +117,11 @@ describe("契约自检：契约自己有毛病就在装配时炸", () => {
     return [{ ...tool, metadata }];
   }
 
-  it("十件工具的契约全部合格", () => {
+  it("accepts all ten repository tool contracts", () => {
     expect(verifyContracts(productionTools())).toEqual([]);
   });
 
-  it("缺说明书、开了额外字段、limit 没有上界，都被逐条念出来", () => {
+  it("reports missing descriptions, extra fields, and an unbounded limit separately", () => {
     const [first] = productionTools();
     const problems = verifyContracts(
       breakTool(first, (metadata) => {
@@ -131,20 +132,20 @@ describe("契约自检：契约自己有毛病就在装配时炸", () => {
       }),
     );
 
-    expect(problems.join("\n")).toContain("允许多余字段");
-    expect(problems.join("\n")).toContain("path: 没有 description");
-    expect(problems.join("\n")).toContain("limit: 没写下界");
-    expect(problems.join("\n")).toContain("limit: 没写上界");
+    expect(problems.join("\n")).toContain("additionalProperties must be false");
+    expect(problems.join("\n")).toContain("path: missing description");
+    expect(problems.join("\n")).toContain("limit: missing lower bound");
+    expect(problems.join("\n")).toContain("limit: missing upper bound");
   });
 
-  it("cli contract 打印的就是模型收到的那份说明书", () => {
+  it("prints the model-visible contract through the CLI", () => {
     const read = renderContract(productionTools()).find((entry) => entry.internal_name === "read_file");
     const patch = renderContract(productionTools()).find((entry) => entry.internal_name === "apply_patch");
 
     expect(read?.fields.map((field) => `${field.name}:${field.bounds}`)).toEqual([
-      "path:长度 ≥ 1",
+      "path:length ≥ 1",
       "offset:≥ 1",
-      "limit:≥ 1 且 ≤ 2000",
+      "limit:≥ 1 and ≤ 2000",
     ]);
     expect(read?.semantic_rules.map((rule) => rule.code)).toEqual([
       "CONTRACT_PATH_MUST_BE_RELATIVE",
@@ -154,8 +155,8 @@ describe("契约自检：契约自己有毛病就在装配时炸", () => {
   });
 });
 
-describe("回喂：被拒之后模型拿到的是下一步，不是一句不行", () => {
-  it("Loop 入口与直调入口共用同一套契约，坏参数改对之后 Loop 继续推进", async () => {
+describe("Actionable tool rejection feedback", () => {
+  it("uses the same contract in the loop and direct calls and continues after correction", async () => {
     const harness = repo();
     const script: ScriptedStep[] = [
       { text: "先按绝对路径列一遍文件。", tool_calls: [{ name: "list_files", args: { pattern: "/**/*.ts" } }] },
@@ -181,7 +182,7 @@ describe("回喂：被拒之后模型拿到的是下一步，不是一句不行"
     expect(result.final_answer).toContain("文件清单拿到了");
   });
 
-  it("契约拒绝只挡住这一次调用：不带 terminate，pi 的 Loop 还能往前走", async () => {
+  it("rejects only the invalid call and leaves the pi loop running", async () => {
     const harness = repo();
     const gate = await harness.runtime.gateForPi({
       context: harness.context(),
@@ -190,8 +191,8 @@ describe("回喂：被拒之后模型拿到的是下一步，不是一句不行"
       args: { pattern: "/**/*.ts" },
     });
 
-    // pi 的 tool_call 钩子按这个字段决定要不要停整个 Run。带 terminate 的只有审批终局那三条路，
-    // 契约拒绝如果也停，模型就失去了"改对参数再发一次"的机会——回喂白做了。
+    // pi's tool_call hook uses terminate to stop a run. Reserve it for terminal approval outcomes so the
+    // model can correct a contract rejection.
     expect(gate).toMatchObject({ block: true, code: "CONTRACT_GLOB_NEVER_MATCHES" });
     expect(gate.terminate).toBeUndefined();
     expect(String(gate.reason)).toContain("**/*.ts");

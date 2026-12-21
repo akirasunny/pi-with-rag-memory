@@ -1,10 +1,8 @@
-"""审批图的 HTTP 门面：pi（TypeScript）只走 HTTP，不 import 任何 Python。
+"""HTTP interface to the approval graph for the TypeScript runtime.
 
-三个约定：
-1. 一个审批单 = 一个 thread_id。TS 侧的 approval id 直接当线程号用，两边不必再存映射表。
-2. 服务不落自己的表。工单目录、当前状态、待处理 interrupt 全部问 checkpointer，
-   所以"进程重启，未决审批还在"是白送的，而不是我们写存储代码换来的。
-3. 除了 /health，其余接口都要 Bearer token。它不是给用户看的接口，是给运行时用的接口。
+Each approval ID doubles as its thread_id. The checkpointer owns the ticket
+list, state, and pending interrupts across service restarts. All endpoints
+except /health require a bearer token.
 """
 
 from __future__ import annotations
@@ -24,13 +22,14 @@ from starlette.routing import Route
 from graph import build_graph
 
 API_KEY = os.environ.get("HITL_API_KEY", "")
-# 默认路径跟着这个文件走，不跟着终端当前目录走：换个目录启动，未决审批不会凭空消失。
+# Resolve the default path relative to this module so changing the working directory preserves pending
+# approvals.
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "hitl.db"
 DB_PATH = Path(os.environ.get("HITL_DB", str(DEFAULT_DB))).resolve()
 HOST = os.environ.get("HITL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("HITL_PORT", "8383"))
 
-# 只有这些字段能进图；多余的键一律丢掉，防止 HTTP 面把状态结构撑开。
+# Accept only graph state fields recognized by the HTTP interface.
 TICKET_FIELDS = (
     "ticket_id",
     "trace_id",
@@ -66,7 +65,7 @@ def _graph():
 
 
 async def _snapshot(ticket_id: str) -> JSONResponse:
-    """把一个线程的当前位置翻成固定形状：status / code / interrupt / feedback。"""
+    """Project the thread state into status, code, interrupt, and feedback."""
     snap = await _graph().aget_state(_config(ticket_id))
     values = snap.values or {}
     interrupts = [intr.value for task in (snap.tasks or []) for intr in (task.interrupts or [])]
@@ -89,7 +88,7 @@ async def _snapshot(ticket_id: str) -> JSONResponse:
 
 def _unauthorized(request: Request) -> JSONResponse | None:
     if not API_KEY:
-        return JSONResponse({"code": "SERVER_MISCONFIGURED", "message": "HITL_API_KEY 未设置"}, status_code=503)
+        return JSONResponse({"code": "SERVER_MISCONFIGURED", "message": "HITL_API_KEY is not set"}, status_code=503)
     if request.headers.get("authorization") != f"Bearer {API_KEY}":
         return JSONResponse({"code": "UNAUTHORIZED"}, status_code=401)
     return None
@@ -110,9 +109,9 @@ async def open_ticket(request: Request) -> JSONResponse:
     config = _config(ticket["ticket_id"])
     existing = await _graph().aget_state(config)
     if existing.values:
-        # 同一个单号开第二次会往同一条线程上再跑一遍图，状态就被改写一次。审批单是一次性的，重开不算重试。
+        # Reopening a ticket would replay the same thread and overwrite its state.
         return JSONResponse(
-            {"ticket_id": ticket["ticket_id"], "code": "TICKET_ALREADY_OPEN", "message": "同一张审批单不能重复提单"},
+            {"ticket_id": ticket["ticket_id"], "code": "TICKET_ALREADY_OPEN", "message": "This approval ticket has already been submitted"},
             status_code=409,
         )
     async for _ in _graph().astream(ticket, config=config, stream_mode="updates"):
@@ -132,12 +131,12 @@ async def resume_ticket(request: Request) -> JSONResponse:
     if denied:
         return denied
     ticket_id = request.path_params["ticket_id"]
-    # 没有 interrupt 可恢复时不能让它静默走一遍：LangGraph 会把旧状态原样返回，
-    # 调用方就分不清"这次批了"和"这单早就结束了"。所以先问一句它到底在不在等人。
+    # Check for a pending interrupt first. LangGraph returns the previous state when resuming a finished
+    # thread.
     waiting = [intr for task in ((await _graph().aget_state(_config(ticket_id))).tasks or []) for intr in task.interrupts]
     if not waiting:
         return JSONResponse(
-            {"ticket_id": ticket_id, "code": "TICKET_NOT_AWAITING_HUMAN", "message": "这张单没有等待中的人工答复"},
+            {"ticket_id": ticket_id, "code": "TICKET_NOT_AWAITING_HUMAN", "message": "This ticket is not awaiting a decision"},
             status_code=409,
         )
     body = await request.json()
@@ -156,7 +155,7 @@ async def list_tickets(request: Request) -> JSONResponse:
     denied = _unauthorized(request)
     if denied:
         return denied
-    # 目录直接从 checkpointer 的线程表里取，不另建一份：多一张表就多一个会说谎的地方。
+    # List tickets directly from the checkpointer to keep one authoritative record.
     cursor = await app.state.saver.conn.execute(
         "SELECT thread_id FROM checkpoints WHERE checkpoint_ns = '' GROUP BY thread_id ORDER BY MIN(rowid) DESC LIMIT 50"
     )
@@ -194,6 +193,6 @@ if __name__ == "__main__":
     import uvicorn
 
     if not API_KEY:
-        raise SystemExit("HITL_API_KEY 必须设置：这张图能决定要不要放行一次写操作，不能裸奔")
+        raise SystemExit("Set HITL_API_KEY before starting the approval service")
     print(json.dumps({"host": HOST, "port": PORT, "checkpoint_db": str(DB_PATH)}, ensure_ascii=False))
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")

@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "阶段三 Codebase Agent：在阶段二工具运行时之上，用 pi 扩展点挂载十件仓库工具，HITL 经 HTTP 交给 LangGraph",
+  "description": "Phase 3 codebase agent with ten pi repository tools and HTTP approvals backed by LangGraph",
   "engines": {
     "node": ">=22.19.0"
   },

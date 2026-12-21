@@ -1,4 +1,4 @@
-"""本地 FastEmbed 模型：分别使用查询和文档编码接口。"""
+"""Local FastEmbed adapter using separate query and document encoders."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _model():
 
 
 class LocalEmbedding(BaseEmbedding):
-    """本地模型，不产生 API 调用，延迟稳定。"""
+    """Local inference avoids API calls and network latency."""
 
     def _get_query_embedding(self, query: str) -> List[float]:
         vec = list(_model().query_embed([query]))[0]

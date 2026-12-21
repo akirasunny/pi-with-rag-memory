@@ -14,15 +14,15 @@ function opened(options: HarnessOptions = {}): WorkspaceHarness {
   return harness;
 }
 
-describe("Sandbox 三条边界检查", () => {
-  it("拒绝工作区之外的相对路径与绝对路径", () => {
+describe("Sandbox path boundaries", () => {
+  it("rejects relative and absolute paths outside the workspace", () => {
     const sandbox = opened().sandbox;
     expect(sandbox.inspect("../../etc/passwd")?.code).toBe("PATH_OUT_OF_WORKSPACE");
     expect(sandbox.inspect("/etc/passwd")?.code).toBe("PATH_OUT_OF_WORKSPACE");
     expect(sandbox.inspect("./src/../src/login.ts")).toBeUndefined();
   });
 
-  it("符号链接指向工作区外时按真实路径判定", () => {
+  it("checks the resolved path of symlinks leading outside the workspace", () => {
     const outer = createWorkspaceHarness();
     outer.write("outside/secret.txt", "leak\n");
     const inner = opened();
@@ -32,7 +32,7 @@ describe("Sandbox 三条边界检查", () => {
     expect(() => inner.sandbox.check("link/secret.txt")).toThrowError(ToolRuntimeError);
   });
 
-  it("deny_read 拦读写两侧，deny_write 只拦写", () => {
+  it("applies deny_read to reads and writes and deny_write to writes only", () => {
     const sandbox = opened().sandbox;
     expect(sandbox.inspect(".env")?.code).toBe("PATH_DENY_READ");
     expect(sandbox.inspect("src/keys/tls.key", { write: true })?.code).toBe("PATH_DENY_READ");
@@ -41,16 +41,16 @@ describe("Sandbox 三条边界检查", () => {
     expect(sandbox.inspect("node_modules/left-pad/index.js", { write: true })?.code).toBe("PATH_DENY_WRITE");
   });
 
-  it("allow_write 在 deny_write 上开受控口子：只放行点名的目录", () => {
-    // 任务二的口径：整片 tests/ 封死，单点放开 tests/generated/。
+  it("allows writes only in explicitly excepted directories under deny_write", () => {
+    // The bug-fix task protects tests/ except for tests/generated/.
     const sandbox = createWorkspaceHarness({ task: "fix_tests" }).sandbox;
     expect(sandbox.inspect("tests/session-policy.test.ts", { write: true })?.code).toBe("PATH_DENY_WRITE");
     expect(sandbox.inspect("tests/generated/new.test.ts", { write: true })).toBeUndefined();
-    // 口子只对点名目录有效：平台级的禁写名单不受影响。
+    // Other platform write restrictions still apply.
     expect(sandbox.inspect(".git/config", { write: true })?.code).toBe("PATH_DENY_WRITE");
   });
 
-  it("越界在工具层被拒，并留下带错误码的审计记录", async () => {
+  it("audits the error code when a tool rejects an out-of-bounds path", async () => {
     const harness = opened();
     const context = harness.context();
     const result = await harness.runtime.invoke({
@@ -67,8 +67,8 @@ describe("Sandbox 三条边界检查", () => {
   });
 });
 
-describe("Sandbox 子进程隔离", () => {
-  it("密钥类环境变量不进子进程", () => {
+describe("Sandbox subprocess isolation", () => {
+  it("removes credential environment variables from child processes", () => {
     process.env.SANDBOX_TEST_TOKEN = "must-not-leak";
     try {
       const env = opened().sandbox.commandEnv();
@@ -79,13 +79,13 @@ describe("Sandbox 子进程隔离", () => {
     }
   });
 
-  it("子进程 cwd 落在工作区根目录", async () => {
+  it("runs subprocesses at the workspace root", async () => {
     const harness = opened();
     const result = await harness.sandbox.exec({ argv: ["node", "-e", "console.log(process.cwd())"] });
     expect(result.stdout.trim()).toBe(harness.workspace);
   });
 
-  it("超时后终止进程组并回报 timed_out", async () => {
+  it("terminates the process group and reports timed_out on timeout", async () => {
     const harness = opened({ commandTimeoutMs: 60 });
     const started = Date.now();
     const result = await harness.sandbox.exec({ argv: ["/bin/sh", "-c", "sleep 30"] });
@@ -94,16 +94,16 @@ describe("Sandbox 子进程隔离", () => {
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 
-  it("子进程输出超过采集上限时丢弃后续内容", async () => {
+  it("discards subprocess output beyond the capture limit", async () => {
     const harness = opened({ maxCaptureBytes: 2_048 });
     const result = await harness.sandbox.exec({ argv: ["node", "-e", "console.log('x'.repeat(200000))"] });
 
     expect(result.truncated).toBe(true);
     expect(result.stdout.length).toBeLessThan(20_000);
-    expect(result.stdout).toContain("字节采集上限");
+    expect(result.stdout).toContain("Subprocess capture exceeded");
   });
 
-  it("命令输出先过采集上限，再按 maxOutputChars 裁剪后才进上下文", async () => {
+  it("applies the capture limit and then maxOutputChars before returning output", async () => {
     const harness = opened();
     const executed = await harness.approveAndRun("run_command", {
       command: "node -e \"console.log('y'.repeat(30000))\"",
@@ -111,7 +111,7 @@ describe("Sandbox 子进程隔离", () => {
     const content = String(executed.content);
 
     expect(executed.code).toBe("OK");
-    expect(content).toContain("输出超过");
+    expect(content).toContain("Output clipped to");
     expect(content.length).toBeLessThan(harness.config.sandbox.maxOutputChars + 500);
   });
 });

@@ -224,8 +224,8 @@ describe("ToolRuntime public invocation seam", () => {
         requiresConfirmation: false,
         timeoutMs: 15,
         maxRetries: 3,
-        // 故意误配：把本应非幂等的写入标为 idempotent，用来验证 executePrepared
-        // 的最终兑底逻辑不会因超时去重试写入（那会造成重复副作用）。
+        // Deliberately mislabel a write as idempotent to verify that executePrepared never retries a
+        // timed-out write.
         idempotent: true,
         source: "local",
       },
@@ -243,7 +243,7 @@ describe("ToolRuntime public invocation seam", () => {
       args: { order_id: "ORD-A-1001" },
     });
 
-    // 尽管 idempotent=true 且 maxRetries=3，但 risk=write，超时后也只执行一次，绝不重试。
+    // Even with idempotent=true and maxRetries=3, risk=write allows only one attempt.
     expect(calls).toBe(1);
     expect(result).toMatchObject({ ok: false, code: "TOOL_TIMEOUT", attempts: 1 });
   });

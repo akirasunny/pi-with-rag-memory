@@ -10,13 +10,13 @@ import { createHitlGateway } from "./hitl/client.js";
 import { loadTasks } from "./tasks.js";
 
 const program = new Command();
-program.name("codebase-agent").description("pi 0.87.1 Codebase Agent 工具运行时 CLI").version("2.0.0");
-program.option("--config <path>", "平台配置文件", process.env.PLATFORM_CONFIG ?? "config/platform.yaml");
-program.option("--dir <path>", "本次打开的仓库目录，覆盖 tasks.yaml 的 workspace 与 platform.yaml 的 sandbox.root");
+program.name("codebase-agent").description("pi 0.87.1 codebase agent tool runtime").version("2.0.0");
+program.option("--config <path>", "Platform configuration file", process.env.PLATFORM_CONFIG ?? "config/platform.yaml");
+program.option("--dir <path>", "Workspace directory (overrides the task workspace and sandbox.root)");
 
 program
   .command("tools")
-  .description("发现并列出模型当前可见的工具")
+  .description("List tools visible to the current agent")
   .action(async () => {
     await withPlatform(async (platform) => {
       const context = defaultContext(platform);
@@ -32,8 +32,8 @@ program
 
 program
   .command("contract")
-  .description("把模型的视角摊开：每件工具的字段、取值边界与语义规则，先对契约再谈实现")
-  .option("--model-name <name>", "只看这一件工具，例如 read_file")
+  .description("Show tool fields, argument bounds, and semantic rules")
+  .option("--model-name <name>", "Show one tool, for example read_file")
   .action(async (options) => {
     await withPlatform(async (platform) => {
       const context = defaultContext(platform);
@@ -41,15 +41,15 @@ program
       const picked = options.modelName
         ? visible.filter((tool) => tool.metadata.internalName === options.modelName)
         : visible;
-      if (picked.length === 0) throw new Error(`没有名为 ${options.modelName} 的可见工具，用 tools 命令看清单`);
+      if (picked.length === 0) throw new Error(`No visible tool named ${options.modelName}. Run tools to list available tools.`);
       print(renderContract(picked));
-      process.stdout.write(`共 ${picked.length} 件工具。这份清单就是模型收到的说明书：它能看见的只有这些。\n`);
+      process.stdout.write(`Showing model-visible contracts for ${picked.length} tool(s).\n`);
     });
   });
 
 program
   .command("tasks")
-  .description("列出 config/tasks.yaml 里的任务类型：谁领活儿、领了之后打开哪个仓库")
+  .description("List configured task types and their workspaces")
   .action(async () => {
     await withPlatform(async (platform) => {
       print(loadTasks(platform.config.tasks.file).map((task) => ({
@@ -64,7 +64,7 @@ program
         deny_write_extra: task.denyWriteExtra,
         allow_write_extra: task.allowWriteExtra,
         approval: {
-          // 两个正交开关加一份名单，一眼能看出这类任务"过不过人、谁来裁定、谁能批"。
+          // Show which tools need approval, where decisions are made, and which roles qualify.
           gate: task.approval.gate ?? platform.config.hitl.gate,
           via: task.approval.via ?? (platform.config.hitl.mode === "http" ? "http" : "local"),
           approvers: task.approval.approvers ?? platform.config.hitl.approvers,
@@ -75,16 +75,16 @@ program
 
 program
   .command("agent")
-  .description("运行受治理的 pi Agent Loop")
-  .argument("<prompt>", "一句话目标：默认按 config/tasks.yaml 的关键词路由到一类任务")
-  .option("--task <id>", "点名任务类型，跳过关键词路由")
-  .option("--no-route", "不领任务，回到阶段二行为（仓库与测试命令取 platform.yaml）")
-  .option("--user-id <id>", "用户 ID", "trainer-1")
-  .option("--tenant-id <id>", "租户 ID", "tenant_a")
-  .option("--roles <roles>", "逗号分隔角色", "maintainer")
-  .option("--mode <mode>", "plan 或 execute", "execute")
-  .option("--script <path>", "离线决策脚本 YAML，给了它就盖掉任务条目里配的那份")
-  .option("--decider <mode>", "决策口径：real（默认，直连 DeepSeek；没设 DEEPSEEK_API_KEY 时按任务脚本降级并说破）/ auto（有离线脚本就离线）/ mock（只准离线）", "real")
+  .description("Run the governed pi agent loop")
+  .argument("<prompt>", "Goal to route using keywords from config/tasks.yaml")
+  .option("--task <id>", "Select a task by ID and skip keyword routing")
+  .option("--no-route", "Use the platform workspace and test command without selecting a task")
+  .option("--user-id <id>", "User ID", "trainer-1")
+  .option("--tenant-id <id>", "Tenant ID", "tenant_a")
+  .option("--roles <roles>", "Comma-separated roles", "maintainer")
+  .option("--mode <mode>", "plan or execute", "execute")
+  .option("--script <path>", "Offline decision script in YAML (overrides the task script in scripted modes)")
+  .option("--decider <mode>", "Decider mode: real uses DeepSeek with a reported task-script fallback if DEEPSEEK_API_KEY is missing; auto prefers a script; mock requires a script", "real")
   .action(async (prompt, options) => {
     await withPlatform(
       async (platform) => {
@@ -110,30 +110,30 @@ program
     );
   });
 
-const approvals = program.command("approvals").description("查看与处理持久化审批");
+const approvals = program.command("approvals").description("Review and manage saved approvals");
 
 /**
- * 审批这几条命令也必须能领同一类任务：口径（门口/裁定/名单）是按任务类型分的，
- * 答复那张单时如果不带 --task，问的就不是同一个审批人名单，等在那头的运行永远等不到。
+ * Approval commands need the same task as the waiting run so both use the same eligible roles and
+ * backend.
  */
 const taskOption = (command: Command) =>
-  command.option("--task <id>", "按点名任务类型的审批口径（门口、裁定人、名单都来自它）");
+  command.option("--task <id>", "Use the selected task's approval gate, backend, and eligible roles");
 
 taskOption(
   approvals
     .command("list")
-    .option("--status <status>", "按状态过滤", "pending"),
+    .option("--status <status>", "Filter by status", "pending"),
 ).action(async (options) => {
   await withPlatform(async (platform) => print(platform.store.listApprovals(options.status)), { task: options.task });
 });
 taskOption(
   approvals
     .command("tickets")
-    .description("列出审批图那边的工单（hitl.mode=http 才有内容）"),
+    .description("List approval graph tickets (requires hitl.mode=http)"),
 ).action(async (options) => {
   await withPlatform(async (platform) => {
     if (!platform.config.hitl.mode.startsWith("http")) {
-      process.stdout.write("当前是本地审批模式：审批落在 approvals 表里，图那侧没有工单。\n");
+      process.stdout.write("Local approval mode is active. Use approvals list to view local tickets.\n");
       return;
     }
     print(await createHitlGateway(platform.config.hitl).listTickets());
@@ -143,20 +143,20 @@ taskOption(
   approvals
     .command("decide")
     .argument("<approval-id>")
-    .requiredOption("--decision <decision>", "approve 或 reject")
-    .option("--actor <actor>", "审批人", process.env.USER ?? "operator")
-    .option("--roles <roles>", "审批人持有的角色，逗号分隔", "maintainer")
-    .option("--feedback <text>", "给人看的批注", ""),
+    .requiredOption("--decision <decision>", "approve or reject")
+    .option("--actor <actor>", "Reviewer", process.env.USER ?? "operator")
+    .option("--roles <roles>", "Comma-separated reviewer roles", "maintainer")
+    .option("--feedback <text>", "Reviewer's comment", ""),
 ).action(async (id, options) => {
   if (options.decision !== "approve" && options.decision !== "reject") {
-    throw new Error("--decision 只能是 approve 或 reject");
+    throw new Error("--decision must be approve or reject");
   }
   await withPlatform(async (platform) => {
     if (!platform.config.hitl.mode.startsWith("http")) {
       print(platform.store.decideApproval(id, options.decision, options.actor));
       return;
     }
-    // 挂在图上时，"能不能批"由图判：这里只把它的答复抄回本地那张执行授权单。
+    // The graph decides eligibility. Copy its verdict to the local execution authorization.
     const verdict = await createHitlGateway(platform.config.hitl).decide(id, {
       action: options.decision,
       actor: options.actor,
@@ -165,7 +165,7 @@ taskOption(
     });
     print(verdict);
     if (verdict.status === "approved") {
-      process.stdout.write(`图已批准。本地这张单可以用：approvals execute ${id}\n`);
+      process.stdout.write(`Approved by the graph. Execute locally with approvals execute ${id}\n`);
     }
   }, { task: options.task });
 });
@@ -179,7 +179,7 @@ taskOption(
 
 program
   .command("audit")
-  .description("查看审计记录")
+  .description("View audit records")
   .option("--trace-id <id>")
   .action(async (options) => {
     await withPlatform(async (platform) => print(platform.store.listAudit(options.traceId)));
@@ -187,7 +187,7 @@ program
 
 program
   .command("trace")
-  .description("查看一次 Agent Run 的 Trace")
+  .description("View the trace for an agent run")
   .argument("<trace-id>")
   .action(async (traceId) => {
     await withPlatform(async (platform) => print(platform.store.getTrace(traceId)));
@@ -195,10 +195,10 @@ program
 
 program
   .command("eval")
-  .description("依次跑各类任务，汇总成可复核的评估报告（默认离线；待审批不计为完成）")
-  .option("--case <task...>", "只评估点名的任务类型，可给多个")
-  .option("--decider <mode>", "决策口径：mock（默认，只准离线）/ auto / real", "mock")
-  .option("--out <path>", "Markdown 报告路径（同目录另存 JSON）", "artifacts/eval_report.md")
+  .description("Evaluate tasks and report delivery evidence (offline by default)")
+  .option("--case <task...>", "Evaluate only the listed task types")
+  .option("--decider <mode>", "Decider mode: mock (offline default), auto, or real", "mock")
+  .option("--out <path>", "Markdown report path (also writes JSON alongside it)", "artifacts/eval_report.md")
   .action(async (options) => {
     const report = await runEval({
       decider: options.decider,
@@ -210,10 +210,10 @@ program
 
 program
   .command("invoke")
-  .description("绕过模型但不绕过 Runtime，便于确定性验收")
+  .description("Invoke a tool directly through the governed runtime")
   .argument("<model-tool-name>")
   .argument("<json-args>")
-  .option("--task <id>", "按点名任务类型的口径跑（工作区、测试命令、禁写名单都来自它）")
+  .option("--task <id>", "Use the task's workspace, test command, and write restrictions")
   .action(async (modelName, rawArgs, options) => {
     await withPlatform(async (platform) => {
       const routing = describeRouting(platform);
@@ -226,12 +226,11 @@ program
         args: parseObject(rawArgs),
       });
       printInvocation(result, context.traceId);
-      process.stdout.write(`用 audit --trace-id ${context.traceId} 看这次调用的审计与 Trace\n`);
+      process.stdout.write(`Inspect this call with audit --trace-id ${context.traceId}\n`);
     }, { task: options.task });
   });
 
-// 配置写错、任务名点错这类错误要念得出来，不要把 Node 的未捕获堆栈甩给人：
-// 第一行就是错什么、下一步改哪儿。
+// Report configuration and task selection errors with an actionable first line.
 await program.parseAsync().catch((error: unknown) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
@@ -261,17 +260,17 @@ async function withPlatform(
   }
 }
 
-/** 领了任务就把这次的口径念一遍：仓库、交付物、审批三件（门口/裁定/名单）都是任务条目说了算。 */
+/** Show the selected task's workspace, deliverable, approval gate, backend, and eligible roles. */
 function describeRouting(platform: Platform): string | undefined {
   const task = platform.config.task;
   if (!task) return undefined;
   const hitl = platform.config.hitl;
   const gate = hitl.gate.mode === "none" ? "none" : hitl.gate.tools.length > 0 ? `[${hitl.gate.tools.join(", ")}]` : "auto";
   return (
-    `任务类型=${task.id}（${task.displayName}） · 仓库=${platform.config.sandbox.root}` +
-    ` · 交付物=${task.deliverable ?? "未声明"}` +
-    ` · 审批门口=${gate} · 由谁裁定=${hitl.mode === "http" ? "LangGraph 图" : "本地表"}` +
-    ` · 名单=${hitl.approvers.join(", ") || "(空)"}`
+    `Task=${task.id} (${task.displayName}) · workspace=${platform.config.sandbox.root}` +
+    ` · deliverable=${task.deliverable ?? "unspecified"}` +
+    ` · approval gate=${gate} · backend=${hitl.mode === "http" ? "LangGraph" : "local"}` +
+    ` · approvers=${hitl.approvers.join(", ") || "(none)"}`
   );
 }
 
@@ -281,7 +280,7 @@ function splitList(value: string): string[] {
 
 function parseObject(value: string): Record<string, unknown> {
   const parsed = JSON.parse(value);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("参数必须是 JSON 对象");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Arguments must be a JSON object");
   return parsed;
 }
 

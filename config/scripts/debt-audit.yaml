@@ -1,5 +1,5 @@
-# 离线决策脚本：任务三"技术债巡检"。这一类任务只存在于 config/tasks.yaml 的条目里，
-# src 下没有任何一处代码认识它——它就是"接第三类任务不改 TypeScript"的那条论据。
+# Offline technical debt audit. Its entry in config/tasks.yaml adds a third task type without
+# task-specific TypeScript.
 steps:
   - text: "先扫源码里的技术债标记：TODO、FIXME、Demo-only。"
     tool_calls:

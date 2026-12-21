@@ -1,4 +1,4 @@
-"""文档加载：Markdown / Python / HTML / CSV / PDF → LlamaIndex Document（解析逻辑沿用 4-4）。"""
+"""Load Markdown, Python, HTML, CSV, and PDF into LlamaIndex documents."""
 
 from __future__ import annotations
 
@@ -20,14 +20,14 @@ EXT_TO_TYPE = {
 
 
 def _rel(path: Path, corpus: Path) -> str:
-    """统一用「相对 corpus 的路径」做标识，引用直接认这个。"""
+    """Identify sources by corpus-relative path so citations resolve to files."""
     return str(path.relative_to(corpus))
 
 
-# ---------------------------------------------------------------- 清洗
+# Text cleanup
 
 def clean_text(text: str) -> str:
-    """去掉解析残留：页码注释、连续空行、行尾空格、全角空格。"""
+    """Remove page markers, excess blank lines, trailing whitespace, and full-width spaces."""
     text = re.sub(r"<!--\s*page\s*\d+\s*-->", "", text)
     text = text.replace("\u3000", " ")
     lines = [line.rstrip() for line in text.splitlines()]
@@ -36,10 +36,10 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
-# ---------------------------------------------------------------- 各格式解析
+# Format-specific parsers
 
 def parse_front_matter(text: str) -> tuple[dict, str]:
-    """把 Markdown 顶部的 YAML 头信息解析成元数据，正文里不留这段。"""
+    """Extract YAML front matter as metadata and remove it from the Markdown body."""
     if not text.startswith("---"):
         return {}, text
     parts = text.split("\n")
@@ -63,7 +63,7 @@ def parse_front_matter(text: str) -> tuple[dict, str]:
 
 
 def load_html(path: Path) -> str:
-    """HTML：先去掉标签，只留正文和标题层级。"""
+    """Extract HTML text while preserving the heading hierarchy."""
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(path.read_text(encoding="utf-8"), "lxml")
@@ -80,7 +80,7 @@ def load_html(path: Path) -> str:
 
 
 def load_table(path: Path) -> str:
-    """CSV：转成"每行一句话"的文本，并保留列名。"""
+    """Render each CSV row as a sentence with its column names."""
     rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
     out = []
     for row in rows:
@@ -89,10 +89,10 @@ def load_table(path: Path) -> str:
     return "\n".join(out)
 
 
-# ---------------------------------------------------------------- 入口
+# Document loading
 
 def load_all(corpus: Path) -> List[Document]:
-    """递归读取 corpus 下支持的文档，全部转成 Document（带元数据）。"""
+    """Recursively load supported files as documents with metadata."""
     docs: List[Document] = []
     for path in sorted(corpus.rglob("*")):
         if path.suffix not in EXT_TO_TYPE or path.name.startswith("."):
@@ -104,7 +104,7 @@ def load_all(corpus: Path) -> List[Document]:
         }
         if path.suffix in {".md", ".py"}:
             meta, body = parse_front_matter(path.read_text(encoding="utf-8"))
-            # 元数据里只放标量，向量库的标量字段才能建索引并用来过滤
+            # Use scalar metadata so the vector store can index and filter it.
             docs.append(Document(text=body, metadata={**base, **meta},
                                  id_=base["file_path"]))
         elif path.suffix == ".html":

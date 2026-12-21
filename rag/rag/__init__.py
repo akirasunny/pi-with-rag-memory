@@ -1,6 +1,5 @@
-"""4-6 RAG 服务：BGE + BM25 混合检索（基于 LlamaIndex）。
+"""LlamaIndex RAG backend with BGE vector search and BM25 keyword search.
 
-两个入口脚本：
-- ingest.py：文档 → 向量库（BGE 本地 embedding）+ BM25 索引
-- query.py：带参数查询，混合检索（RRF 融合）+ LLM 生成带引用的回答
+ingest.py builds both indexes from the same documents using local embeddings.
+query.py fuses rankings with RRF and can generate an answer with citations.
 """

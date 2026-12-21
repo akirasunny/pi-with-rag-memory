@@ -1,4 +1,4 @@
-"""复制登录语料，验证从 30 到 20 分钟的双索引更新。"""
+"""Verify paired index updates on a corpus copy when the login lifetime changes from 30 to 20 minutes."""
 import argparse
 import hashlib
 import json
@@ -35,7 +35,7 @@ def revise(corpus, archive):
     for name, change in CHANGES.items():
         path = corpus / name
         path.write_text(replace_exact(path.read_text(), *change))
-    # PDF 是版本化草稿，保留原件，并从其原文生成现行勘误版。
+    # Archive the versioned PDF draft and derive the corrected edition from its text.
     pdf = corpus / "pdf/PRD-login-2.5.0.pdf"
     pages = [page.extract_text() for page in PdfReader(pdf).pages]
     corrected = replace_exact("\n\n".join(pages), "30 分钟", "20 分钟", 1)
@@ -69,7 +69,7 @@ def run(root, name, *args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--html", type=Path)
-    parser.add_argument("--evidence-dir", type=Path, help="保存同一次运行的建库和基线对比证据")
+    parser.add_argument("--evidence-dir", type=Path, help="Save index build and baseline comparison evidence from this run")
     args = parser.parse_args()
     if args.evidence_dir:
         args.evidence_dir = args.evidence_dir.resolve()
@@ -90,7 +90,8 @@ def main():
         revision, archived = revise(corpus, root / "archive")
         run(root, "ingest.py", "--corpus", corpus, "--store", store, "--overwrite")
         after, vector_hashes, bm25_hashes, new_nodes = snapshot(store)
-        # 由新旧源节点确定被替换的指纹，并独立核验两个持久化索引。
+        # Identify superseded fingerprints from the source nodes and check each persisted index
+        # independently.
         from rag.docload import load_all
         from rag.store import chunk_documents
         expected = chunk_documents(load_all(corpus))

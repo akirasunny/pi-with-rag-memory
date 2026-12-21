@@ -1,0 +1,88 @@
+{
+  "corpus_tree": "bdc964763a23676a7c51258d5a12dc028b922c18",
+  "facts": {
+    "login_duration": {
+      "expected": "30 minutes",
+      "evidence": [
+        {"file": "docs/session-rules.md", "text": "管理后台的登录会话有效期为 30 分钟。"},
+        {"file": "app/session.py", "text": "SESSION_TTL_SECONDS = 30 * 60  # 登录会话有效期，单位秒"}
+      ]
+    },
+    "expiry_boundary": {
+      "expected": "A login session is already expired at now == expires_at.",
+      "evidence": [
+        {"file": "docs/session-rules.md", "text": "`now == expires_at` 属于已过期。"},
+        {"file": "app/session.py", "text": "return now < expires_at"}
+      ]
+    },
+    "payment_duration": {
+      "expected": "5 minutes",
+      "evidence": [
+        {"file": "docs/payment-session.md", "text": "支付会话有效期为 5 分钟。"},
+        {"file": "tables/session-matrix.csv", "text": "服务是pay_gateway；会话类型是支付会话；有效期是5 分钟"}
+      ]
+    },
+    "release_duration": {
+      "expected": "Version 2.4.0 kept the login lifetime at 30 minutes.",
+      "evidence": [
+        {"file": "web/release-notes-2.4.0.html", "text": "会话有效期维持 30 分钟不变。"}
+      ]
+    },
+    "incident_boundary": {
+      "expected": "The old comparison used <=, which still accepted a session at the exact expiry time.",
+      "evidence": [
+        {"file": "history/2026-09-12-expiry-bug.md", "text": "发现判断写的是 `now <= expires_at`。"}
+      ]
+    },
+    "draft_logout": {
+      "expected": "The draft requires immediate invalidation on logout without waiting for natural expiry.",
+      "evidence": [
+        {"file": "pdf/PRD-login-2.5.0.pdf", "text": "服务端立即让该会话令牌失效，不需要等待 30 分钟自然到期。"}
+      ]
+    },
+    "implemented_logout": {
+      "expected": "logout() is unimplemented and raises NotImplementedError.",
+      "evidence": [
+        {"file": "app/auth.py", "text": "raise NotImplementedError(\"logout is not implemented yet\")"}
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "id": "login_ttl",
+      "zh": "登录会话的有效期是多少分钟？",
+      "en": "What is the validity period of a login session in minutes?",
+      "required_facts": ["login_duration"]
+    },
+    {
+      "id": "login_ttl_and_boundary",
+      "zh": "登录会话的有效期是多少分钟？到期边界怎么处理？",
+      "en": "How many minutes is a login session valid for, and is it still valid at the exact expiry time?",
+      "required_facts": ["login_duration", "expiry_boundary"]
+    },
+    {
+      "id": "payment_ttl",
+      "zh": "支付会话的有效期是多少分钟？",
+      "en": "How many minutes is a payment session valid for?",
+      "required_facts": ["payment_duration"]
+    },
+    {
+      "id": "release_ttl",
+      "zh": "v2.4.0 发布说明记载的登录会话有效期是多少分钟？",
+      "en": "What login session lifetime in minutes did the v2.4.0 release notes report?",
+      "required_facts": ["release_duration"]
+    },
+    {
+      "id": "incident_boundary",
+      "zh": "2026-09-12 的故障记录里，哪个比较条件让登录会话在到期时刻仍然有效？",
+      "en": "In the September 12, 2026 incident, which comparison still accepted a login session at the exact expiry time?",
+      "required_facts": ["incident_boundary"]
+    },
+    {
+      "id": "logout_draft_and_implementation",
+      "zh": "v2.5.0 草稿要求退出登录后令牌何时失效？当前实现的 logout() 实际会做什么？",
+      "en": "When does the v2.5.0 draft require the token to become invalid after logout, and what does the current logout() implementation actually do?",
+      "required_facts": ["draft_logout", "implemented_logout"]
+    }
+  ]
+}
