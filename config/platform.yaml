@@ -125,7 +125,7 @@ policy:
 
 sandbox:
   # Open one repository at a time. The evaluator can switch samples with --dir.
-  root: ../../samples/1_login_demo
+  root: ../fixtures/1_login_demo
   deny_read:
     - "**/.env"
     - "**/.env.*"

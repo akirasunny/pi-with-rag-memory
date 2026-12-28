@@ -35,10 +35,8 @@ steps:
             ## 没命中的部分
 
             - 代码里没有 TODO 与 FIXME 标记。
-            - `src/utils/token.ts` 生成的令牌是 base64url 编码、没有签名，
-              这一条不带标记词所以没被扫到，但风险等级不低于上面那条，建议一并纳入巡检词表。
   - text: "报告已经落盘了，拍一张 git 现状收尾。"
     tool_calls:
       - name: git_status
 
-  - text: "巡检完成，报告在 docs/tech-debt-audit.md：一条带标记的技术债命中，另有一条无标记但同等危险的令牌问题。"
+  - text: "巡检完成，docs/tech-debt-audit.md 记录了一处 Demo-only 标记。"
