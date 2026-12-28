@@ -21,3 +21,15 @@ __pycache__/
 /rag/.venv/
 /rag/storage/
 /rag/.cache/
+
+# Local long-term memory
+/memory/
+
+# Generated demo evidence
+/demos/project-memory/*.png
+/demos/rag/*.png
+/demos/rag/*.json
+/demos/rag/bilingual/results.json
+
+# Generated evaluation reports and prds
+artifacts
