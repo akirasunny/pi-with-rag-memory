@@ -137,7 +137,7 @@ describe("P4 decider selection and identity", () => {
 
     expect(result.decider.label).toBe("mock:decider-override.yaml");
     expect(result.decider.steps).toBe(2);
-    expect(result.final_answer).toContain("说了算");
+    expect(result.final_answer).toContain("script supplied with --script");
   });
 
   it("AC-9 distinguishes claimed delivery from audited writes before approval", async () => {

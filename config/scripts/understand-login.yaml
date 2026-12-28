@@ -1,14 +1,14 @@
 # Offline login documentation task. Each step represents one model reply with optional text and tool
 # calls. Tests and demos can replay the sequence. Omit --script for a live model run.
 steps:
-  - text: "先在 src 里定位登录相关代码。"
+  - text: "I'll search src for the login entry point."
     tool_calls:
       - name: search_code
         args:
           pattern: login
           path: src
 
-  - text: "命中集中在路由与服务层，连同路由表一起读。"
+  - text: "I'll read the route table, login handler, and authentication service together."
     tool_calls:
       - name: read_file
         args:
@@ -20,7 +20,7 @@ steps:
         args:
           path: src/services/auth-service.ts
 
-  - text: "密码校验和令牌签发在 utils 里，用户读取在 repositories 里，都读一遍。"
+  - text: "I'll check the password and token helpers, then trace the user lookup to its data source."
     tool_calls:
       - name: read_file
         args:
@@ -35,36 +35,39 @@ steps:
         args:
           path: src/db/database.ts
 
-  - text: "受保护路由还经过认证中间件，它决定谁能通过，也读一遍。"
+  - text: "I'll check how the middleware validates access to the profile route."
     tool_calls:
       - name: read_file
         args:
           path: src/middleware/auth-middleware.ts
 
-  - text: "动手写文档之前先拍一张工作区现状。"
+  - text: "I'll check the workspace status before writing the report."
     tool_calls:
       - name: git_status
 
-  - text: "调用链已经读完，写成交付文档。"
+  - text: "I'll document the login flow and the limitations of this example."
     tool_calls:
       - name: write_file
         args:
           path: artifacts/login-flow.md
           content: |
-            # 登录调用链
+            # Login flow
 
-            ## 登录请求
-            1. `src/app.ts:6` 将 POST /api/login 映射到 login。示例只定义了路由表，不启动 HTTP 服务。
-            2. `src/routes/login.ts:4` 读取 email 和 password，缺少任一字段时返回 400。
-            3. `src/services/auth-service.ts:6` 调用 findByEmail。它在 `src/repositories/user-repository.ts:4` 按邮箱查找 `src/db/database.ts:1` 中的内存用户。
-            4. `src/services/auth-service.ts:7` 检查用户和口令。失败时路由返回 401（`src/routes/login.ts:12`）。
-            5. `src/services/auth-service.ts:12` 返回 accessToken 和仅包含 id、role 的 user。路由返回 200（`src/routes/login.ts:11`）。
+            ## Sign-in
 
-            ## 登录后
-            `src/app.ts:7` 将 GET /api/profile 映射到 profile。`src/middleware/auth-middleware.ts:4` 提取 Bearer 令牌，
-            `src/utils/token.ts:11` 查询当前进程的会话。无效令牌返回 401（`src/middleware/auth-middleware.ts:8`）。
+            1. `src/app.ts:6` maps `POST /api/login` to `login`. The fixture defines an in-process route table without an HTTP listener.
+            2. The handler reads the email and password at `src/routes/login.ts:4` and returns 400 if either is missing.
+            3. The service calls `findByEmail` at `src/services/auth-service.ts:6`. The repository searches the in-memory users by email (`src/repositories/user-repository.ts:4`, `src/db/database.ts:1`).
+            4. The service checks the user and password at `src/services/auth-service.ts:7`. The route returns 401 for invalid credentials (`src/routes/login.ts:12`).
+            5. On success the service returns an access token and a user with only `id` and `role` (`src/services/auth-service.ts:12`). The route returns 200 (`src/routes/login.ts:11`).
 
-            ## 示例限制
-            - `src/utils/password.ts:3` 只比较带固定前缀的明文口令。
-            - `src/utils/token.ts:6` 把会话存入内存，没有过期清理。
-  - text: "登录调用链和示例限制已写入 artifacts/login-flow.md。"
+            ## Profile access
+
+            `src/app.ts:7` maps `GET /api/profile` to `profile`. The middleware extracts the bearer token at `src/middleware/auth-middleware.ts:4`.
+            The token lookup checks the current process's sessions at `src/utils/token.ts:11`. An invalid token results in 401 (`src/middleware/auth-middleware.ts:8`).
+
+            ## Fixture limitations
+
+            - `src/utils/password.ts:3` compares the password with a fixed prefix added to the plaintext.
+            - `src/utils/token.ts:6` stores sessions in memory without expiring them.
+  - text: "The login flow and fixture limitations are documented in artifacts/login-flow.md."

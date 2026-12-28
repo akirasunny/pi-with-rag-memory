@@ -1,29 +1,29 @@
 # Offline contract-feedback demo. The first calls pass schema and sandbox checks but contain an unusable
 # glob and regex. Subsequent steps use the rejection messages to correct the arguments.
 steps:
-  - text: "先把仓库里的 TypeScript 文件清点一遍。"
+  - text: "I'll list the TypeScript files in the repository."
     tool_calls:
       - name: list_files
         args:
           pattern: /**/*.ts
 
-  - text: "顺手看看有没有会话相关的代码。"
+  - text: "I'll also search for session code."
     tool_calls:
       - name: search_code
         args:
           pattern: (session
 
-  - text: "两条都指了同一个方向：glob 与 pattern 比对的是工作区内的相对路径，我写成了绝对形式；括号还没配对。按错误里给的写法改。"
+  - text: "The glob needs a workspace-relative path, and the regular expression has an unmatched parenthesis. I'll retry the listing with a relative glob."
     tool_calls:
       - name: list_files
         args:
           pattern: "**/*.ts"
           path: src
 
-  - text: "清单拿到了，登录路由在里面，读它。"
+  - text: "The listing includes the login route. I'll read it now."
     tool_calls:
       - name: read_file
         args:
           path: src/routes/login.ts
 
-  - text: "两次被契约层拦下，两次都在触达文件系统之前，改对之后一次读到 13 行代码。契约的价值就在这里：它不让模型少干活，只让模型别把力气花在注定无效的调用上。"
+  - text: "Validation rejected both invalid requests before filesystem access. The corrected glob located the login route, which I then read."
