@@ -25,7 +25,9 @@ __pycache__/
 # Local long-term memory
 /memory/
 
-# Generated demo evidence
+# Generated demo evidence, including local copies of earlier recordings
+/fixtures/demos/**/*.png
+/fixtures/demos/**/*.json
 /demos/project-memory/*.png
 /demos/rag/*.png
 /demos/rag/*.json

@@ -15,7 +15,8 @@ The agent has two ways to use knowledge beyond the current conversation:
 | [src/pi/](src/pi/) | Agent loop, prompt rendering, live and scripted decisions, and the pi extension |
 | [src/tools/](src/tools/), [src/runtime.ts](src/runtime.ts) | Repository, memory, and RAG tools and their governed execution |
 | [src/memory.ts](src/memory.ts) | Concept storage, index, change log, and pre-run recall |
-| [fixtures/](fixtures/) | Sample application, [OKF test bundle](fixtures/memory/okf/) and [recorded demo results](fixtures/demos/) |
+| [fixtures/](fixtures/) | Sample application and [OKF test bundle](fixtures/memory/okf/) |
+| [Project memory demo](demos/project-memory/README.md) and [retrieval demo](demos/rag/README.md) | Run the examples and inspect locally generated results |
 | [rag/](rag/) | Python ingestion and query commands, retrieval code, corpus, and tests |
 | [config/](config/) | Platform settings, task definitions, prompts, and offline decision scripts |
 | [hitl/](hitl/) | Optional HTTP approval service backed by LangGraph |

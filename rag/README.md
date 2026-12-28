@@ -1,6 +1,6 @@
 # RAG baseline
 
-Run from the checkout root. The backend uses a separate Python environment from the approval service. Initial ingestion needs network access for the FastEmbed model and tokenizer assets.
+Run from the checkout root. The final command also requires Node 22.19+ and `npm ci`. The backend uses a separate Python environment from the approval service. Initial ingestion needs network access for the FastEmbed model and tokenizer assets.
 
 ```bash
 python3 -m venv rag/.venv
@@ -8,13 +8,13 @@ rag/.venv/bin/python -m pip install -r rag/requirements.txt
 rag/.venv/bin/python -m pip check
 rag/.venv/bin/python rag/ingest.py
 question='What is the validity period of a login session in minutes?'
-rag/.venv/bin/python rag/query.py --json --mode hybrid -q "$question"
-node --import tsx src/cli.ts --dir . invoke rag_query '{"question":"What is the validity period of a login session in minutes?","mode":"hybrid","top_k":5}'
+rag/.venv/bin/python rag/query.py --no-llm --json --mode hybrid -q "$question"
+node --import tsx src/cli.ts --dir . invoke rag_query '{"question":"What is the validity period of a login session in minutes?","mode":"hybrid","top_k":5,"no_llm":true}'
 ```
 
 The default embedding model is `BAAI/bge-small-zh-v1.5`. To switch, export `RAG_EMBED_MODEL` with a supported FastEmbed model ID, rebuild with `rag/ingest.py --overwrite`, and keep the same setting for every query (including the agent CLI). For experiments, pass the same separate `--store` path to both Python scripts. FastEmbed supplies the model's actual vector dimensions. Reload checks the stored model ID, vector dimensions, and shared node IDs. The project-local model cache, Python environment, and default index directory are Git-ignored.
 
-Generation defaults to live-tested `MiniMax-M4`; override it independently with `RAG_LLM_MODEL`. The original fixture model returned HTTP 404 (retired). Generation uses the MiniMax configuration in `rag/config.py` (relative to this README) and reads `MINIMAX_CN_API_KEY` from the local Hermes credential file. For retrieval diagnostics, add `--no-llm` and select `vector`, `bm25`, or `hybrid`. The query runs from the same corpus and persisted nodes used by the agent tool.
+The examples above return source passages without generating an answer. Remove `--no-llm` or `"no_llm":true` to enable generation. Generation defaults to live-tested `MiniMax-M4`; override it independently with `RAG_LLM_MODEL`. The original fixture model returned HTTP 404 (retired). Generation uses the MiniMax configuration in `rag/config.py` (relative to this README) and reads `MINIMAX_CN_API_KEY` from `~/.hermes/.env`. For retrieval diagnostics, select `vector`, `bm25`, or `hybrid`. The query runs from the same corpus and persisted nodes used by the agent tool.
 
 ### Verified model-switch example
 
@@ -31,7 +31,9 @@ The second command uses cached weights and a separate 384-dimensional index. Lea
 
 Ingestion writes each generation to its own directory under `storage/generations/`. The directory contains the LlamaIndex files, a fitted BM25 index with its nodes, and the model/count/dimension manifest. Only after reloading and verifying the pair does ingestion atomically replace `storage/CURRENT`. Readers resolve that pointer once per query. Previous generations remain available to readers that already opened them. For a Phase 1 flat store, run `rag/.venv/bin/python rag/ingest.py --overwrite` once to publish the first paired generation.
 
-[Phase 2 build screenshot](../fixtures/demos/rag/01-index-build.png)
+Look for `Reload verified` with matching vector and BM25 counts and identical node IDs. With the supplied corpus and default settings, the build produced 36 nodes. The hybrid query should return citations including `app/session.py` and `docs/session-rules.md`.
+
+The following comparison, policy update and bilingual checks require live MiniMax access. `HF_HUB_OFFLINE=1` uses cached embedding assets and still allows requests to MiniMax.
 
 ### Compare the three retrievers
 
@@ -39,7 +41,7 @@ Ingestion writes each generation to its own directory under `storage/generations
 HF_HUB_OFFLINE=1 rag/.venv/bin/python rag/compare.py --html /tmp/pi-rag-phase3.html > /tmp/pi-rag-phase3.json
 ```
 
-This loads the active generation once, ranks the same question with the same document-type filter (optional `--doc-type`), and sends only the five hybrid hits to the live generation provider. The assignment-specific checker accepts a single duration with supporting citations to the login implementation or policy. Inspect the [recorded JSON](../fixtures/demos/rag/02-retrieval-comparison.json) for the full rankings and the [screenshot](../fixtures/demos/rag/02-retrieval-comparison.png) for the comparison view.
+This loads the active generation once, ranks the same question with the same document-type filter (optional `--doc-type`), and sends only the five hybrid hits to the live generation provider. The assignment-specific checker accepts a single duration with supporting citations to the login implementation or policy. Open `/tmp/pi-rag-phase3.html` to compare the three rankings. In `/tmp/pi-rag-phase3.json`, expect `minutes` to equal 30 and `citations` to contain supporting passages.
 
 ### Verify a policy update
 
@@ -51,7 +53,7 @@ With the embedding weights cached and the live MiniMax provider configured, this
 
 The report includes both live answers, all three rankings for each generation, revised and archived source paths, and superseded fingerprints checked against the persisted vector and BM25 nodes. The default store and the original corpus remain available for reproducing the baseline.
 
-[Updated answer screenshot](../fixtures/demos/rag/03-policy-update.png) · [Recorded update report](../fixtures/demos/rag/03-policy-update.json)
+Check `/tmp/pi-rag-phase4.json` for `baseline.minutes = 30`, `updated.minutes = 20` and zero stale nodes in both indexes. The [retrieval demo](../demos/rag/README.md) generates HTML for all three steps.
 
 ### English and Chinese retrieval
 
@@ -66,4 +68,4 @@ RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
 
 This uses a temporary index and calls the configured answer provider eight times. Initial use can download the multilingual embedding model; when its weights are cached, set `HF_HUB_OFFLINE=1`.
 
-[Recorded bilingual rankings, answers, and source citations](../fixtures/demos/rag/bilingual/results.json)
+Expect `Verified 30 minutes` followed by `Verified 20 minutes`. Inspect `/tmp/rag-bilingual.json` for both generations and their citations.

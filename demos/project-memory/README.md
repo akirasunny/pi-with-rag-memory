@@ -7,7 +7,15 @@ npm ci
 node demos/project-memory/run.mjs
 ```
 
-For full submission verification on macOS, run the following from the same directory. On another platform set `CHROME_BIN` to the local Chrome or Chromium executable.
+A successful run ends with `PASS: approved deletion, empty recall and digest, second project preserved.` Open these files in the printed demo directory to inspect each step.
+
+| File | What to check |
+|---|---|
+| `01-create.html` | The approved write stores the original test command. |
+| `02-verify.html` | A fresh session recalls the entry and checks the file. |
+| `03-update.html` | The updated command runs `tests/auth/test_session.py` and one test passes. |
+
+For optional OKF validation and screenshots on macOS, run the following from the same directory. On another platform set `CHROME_BIN` to the local Chrome or Chromium executable.
 
 ```sh
 validator_dir=$(mktemp -d)
@@ -18,9 +26,3 @@ node demos/project-memory/run.mjs
 ```
 
 The first output line gives the demo directory. It holds the SQLite traces, HTML evidence pages and, when Chrome is enabled, their PNG screenshots. The pages display the actual approval receipt, audit outputs and scripted answers. The runner validates the populated bundle before deleting the record. It then checks the deletion audit and log, confirms absence in a fresh session, and reads the same ID from the second project. Re-running creates a separate directory and preserves earlier evidence.
-
-## Submission
-
-1. [Persisted record and actual path](../../fixtures/demos/project-memory/01-create.png)
-2. [Fresh-session lookup, file check and answer](../../fixtures/demos/project-memory/02-verify.png)
-3. [Migrated test command, result and updated answer](../../fixtures/demos/project-memory/03-update.png)
