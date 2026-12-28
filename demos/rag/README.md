@@ -4,9 +4,9 @@ The [Python backend and setup guide](../../rag/README.md) include the dependency
 
 | Step | Evidence |
 |---|---|
-| Build shared vector and fitted BM25 indexes | [Build command, node counts, model and source chunk](01-index-build.png) |
-| Compare vector, keyword and fused results | [Three ranked lists and live cited answer](02-retrieval-comparison.png) · [rankings and citations](02-retrieval-comparison.json) |
-| Update the login TTL and replace both indexes | [Updated answer and stale-node checks](03-policy-update.png) · [before/after records and source changes](03-policy-update.json) |
+| Build shared vector and fitted BM25 indexes | [Build command, node counts, model and source chunk](../../fixtures/demos/rag/01-index-build.png) |
+| Compare vector, keyword and fused results | [Three ranked lists and live cited answer](../../fixtures/demos/rag/02-retrieval-comparison.png) · [rankings and citations](../../fixtures/demos/rag/02-retrieval-comparison.json) |
+| Update the login TTL and replace both indexes | [Updated answer and stale-node checks](../../fixtures/demos/rag/03-policy-update.png) · [before/after records and source changes](../../fixtures/demos/rag/03-policy-update.json) |
 
 From the repository root, install the dependencies and cache the embedding model as described in the setup guide. Configure the MiniMax credential for live generation. To reproduce the recorded workflow:
 

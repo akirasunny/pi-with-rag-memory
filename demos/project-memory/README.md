@@ -21,6 +21,6 @@ The first output line gives the demo directory. It holds the SQLite traces, HTML
 
 ## Submission
 
-1. [Persisted record and actual path](01-create.png)
-2. [Fresh-session lookup, file check and answer](02-verify.png)
-3. [Migrated test command, result and updated answer](03-update.png)
+1. [Persisted record and actual path](../../fixtures/demos/project-memory/01-create.png)
+2. [Fresh-session lookup, file check and answer](../../fixtures/demos/project-memory/02-verify.png)
+3. [Migrated test command, result and updated answer](../../fixtures/demos/project-memory/03-update.png)

@@ -31,7 +31,7 @@ The second command uses cached weights and a separate 384-dimensional index. Lea
 
 Ingestion writes each generation to its own directory under `storage/generations/`. The directory contains the LlamaIndex files, a fitted BM25 index with its nodes, and the model/count/dimension manifest. Only after reloading and verifying the pair does ingestion atomically replace `storage/CURRENT`. Readers resolve that pointer once per query. Previous generations remain available to readers that already opened them. For a Phase 1 flat store, run `rag/.venv/bin/python rag/ingest.py --overwrite` once to publish the first paired generation.
 
-[Phase 2 build screenshot](../demos/rag/01-index-build.png)
+[Phase 2 build screenshot](../fixtures/demos/rag/01-index-build.png)
 
 ### Compare the three retrievers
 
@@ -39,7 +39,7 @@ Ingestion writes each generation to its own directory under `storage/generations
 HF_HUB_OFFLINE=1 rag/.venv/bin/python rag/compare.py --html /tmp/pi-rag-phase3.html > /tmp/pi-rag-phase3.json
 ```
 
-This loads the active generation once, ranks the same question with the same document-type filter (optional `--doc-type`), and sends only the five hybrid hits to the live generation provider. The assignment-specific checker accepts a single duration with supporting citations to the login implementation or policy. Inspect the [recorded JSON](../demos/rag/02-retrieval-comparison.json) for the full rankings and the [screenshot](../demos/rag/02-retrieval-comparison.png) for the comparison view.
+This loads the active generation once, ranks the same question with the same document-type filter (optional `--doc-type`), and sends only the five hybrid hits to the live generation provider. The assignment-specific checker accepts a single duration with supporting citations to the login implementation or policy. Inspect the [recorded JSON](../fixtures/demos/rag/02-retrieval-comparison.json) for the full rankings and the [screenshot](../fixtures/demos/rag/02-retrieval-comparison.png) for the comparison view.
 
 ### Verify a policy update
 
@@ -51,7 +51,7 @@ With the embedding weights cached and the live MiniMax provider configured, this
 
 The report includes both live answers, all three rankings for each generation, revised and archived source paths, and superseded fingerprints checked against the persisted vector and BM25 nodes. The default store and the original corpus remain available for reproducing the baseline.
 
-[Updated answer screenshot](../demos/rag/03-policy-update.png) · [Recorded update report](../demos/rag/03-policy-update.json)
+[Updated answer screenshot](../fixtures/demos/rag/03-policy-update.png) · [Recorded update report](../fixtures/demos/rag/03-policy-update.json)
 
 ### English and Chinese retrieval
 
@@ -66,4 +66,4 @@ RAG_EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
 
 This uses a temporary index and calls the configured answer provider eight times. Initial use can download the multilingual embedding model; when its weights are cached, set `HF_HUB_OFFLINE=1`.
 
-[Recorded bilingual rankings, answers, and source citations](../demos/rag/bilingual/results.json)
+[Recorded bilingual rankings, answers, and source citations](../fixtures/demos/rag/bilingual/results.json)

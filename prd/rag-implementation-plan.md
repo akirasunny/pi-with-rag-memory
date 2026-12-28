@@ -1,6 +1,6 @@
 # RAG milestone implementation plan
 
-**Decision.** Use the login corpus and Python retrieval modules from the original RAG prototype as the starting point. Bring the needed source, corpus inputs, and dependency manifest into a tracked `rag/` directory. Build fresh indexes from those inputs. The [assignment](rag-requirements-en.md) defines the submission. The fixture prompt adds an integration requirement for the read-only agent tool. This assessment is based on source inspection; real embedding downloads, provider access, ranking quality, and rebuild behavior still need execution evidence.
+**Decision.** Use the login corpus and Python retrieval modules from the original RAG prototype as the starting point. Bring the needed source, corpus inputs, and dependency manifest into a tracked `rag/` directory. Build fresh indexes from those inputs. The original assignment defines the submission. The fixture prompt adds an integration requirement for the read-only agent tool. This assessment is based on source inspection; real embedding downloads, provider access, ranking quality, and rebuild behavior still need execution evidence.
 
 ## What the fixtures provide
 
@@ -32,7 +32,7 @@ Load the login materials, preserve relative source paths and section or page met
 
 ### Phase 2 results
 
-Generation `7ab64cbac6624904808a094ae9087154` reloaded with 36 vector entries and 36 fitted BM25 entries sharing identical node IDs. The default model produced 512-dimensional vectors. The [build screenshot](../demos/rag/01-index-build.png) records a complete FAQ chunk, source heading, and content fingerprint. A separate offline query process reopened the generation and returned five hybrid hits for the assignment question. A failure injected during BM25 persistence left the prior generation queryable. Regression checks also rejected a different model ID, wrong dimension, and equal-count mismatched node sets.
+Generation `7ab64cbac6624904808a094ae9087154` reloaded with 36 vector entries and 36 fitted BM25 entries sharing identical node IDs. The default model produced 512-dimensional vectors. The [build screenshot](../fixtures/demos/rag/01-index-build.png) records a complete FAQ chunk, source heading, and content fingerprint. A separate offline query process reopened the generation and returned five hybrid hits for the assignment question. A failure injected during BM25 persistence left the prior generation queryable. Regression checks also rejected a different model ID, wrong dimension, and equal-count mismatched node sets.
 
 ## Phase 3 — Compare retrieval and verify the cited answer
 
@@ -44,7 +44,7 @@ Generate one live answer from numbered hybrid evidence. Keep the five retrieved 
 
 ### Phase 3 results
 
-The [recorded comparison](../demos/rag/02-retrieval-comparison.json) used generation `7ab64cbac6624904808a094ae9087154` and the unmodified English question. Vector retrieval ranked a session-rules chunk first. BM25 ranked the configuration override first; it contains relevant keywords but leaves the default value empty. The implementation ranked second for vector and third for BM25, moving to first after rank fusion. MiniMax-M4 answered “The login session is valid for 30 minutes. [1]”. Reference [1] resolves to the login implementation's `SESSION_TTL_SECONDS = 30 * 60`. [Screenshot 2](../demos/rag/02-retrieval-comparison.png) shows all five hits per method and the verified answer.
+The [recorded comparison](../fixtures/demos/rag/02-retrieval-comparison.json) used generation `7ab64cbac6624904808a094ae9087154` and the unmodified English question. Vector retrieval ranked a session-rules chunk first. BM25 ranked the configuration override first; it contains relevant keywords but leaves the default value empty. The implementation ranked second for vector and third for BM25, moving to first after rank fusion. MiniMax-M4 answered “The login session is valid for 30 minutes. [1]”. Reference [1] resolves to the login implementation's `SESSION_TTL_SECONDS = 30 * 60`. [Screenshot 2](../fixtures/demos/rag/02-retrieval-comparison.png) shows all five hits per method and the verified answer.
 
 ## Phase 4 — Demonstrate synchronized replacement
 
@@ -56,7 +56,7 @@ Rebuild both indexes, activate the verified generation together, restart the que
 
 ### Phase 4 results
 
-The [recorded run](../demos/rag/03-policy-update.json) rebuilt a disposable copy and used separate query processes with MiniMax-M4. Baseline generation `b830ebbe6944488ab55d5eeb66157f4b` answered 30 minutes. Updated generation `09d1cd41edda43b78808212b278297a5` answered 20 minutes. Both persisted indexes matched all 22 current nodes, with zero of the 22 superseded fingerprints remaining. The report lists changed paths, archival exclusions, result rankings and supporting source text. The failed-publication regression also passed. [Screenshot 3](../demos/rag/03-policy-update.png)
+The [recorded run](../fixtures/demos/rag/03-policy-update.json) rebuilt a disposable copy and used separate query processes with MiniMax-M4. Baseline generation `b830ebbe6944488ab55d5eeb66157f4b` answered 30 minutes. Updated generation `09d1cd41edda43b78808212b278297a5` answered 20 minutes. Both persisted indexes matched all 22 current nodes, with zero of the 22 superseded fingerprints remaining. The report lists changed paths, archival exclusions, result rankings and supporting source text. The failed-publication regression also passed. [Screenshot 3](../fixtures/demos/rag/03-policy-update.png)
 
 ## Phase 5 — Verify the agent integration and package the submission
 
@@ -80,4 +80,4 @@ Use a mixed English and Chinese corpus and a multilingual embedding model select
 
 ### Phase 6 results
 
-All eight governed calls passed with multilingual MiniLM (384 dimensions) and MiniMax-M4. Each language returned 30 minutes on generation `47ee6116a22c4bc484628f967b1e3d5f` and 20 on `1fa2c15f882d41fea95f4a7dc3a83337`. English queries also passed with only Chinese policy passages eligible, and Chinese queries passed with only English passages eligible. Both generations contained 11 chunks. Each trace matched a successful SQLite audit record, and every returned citation's file, heading, and snippet matched an original-language chunk in its generation. The [full report](../demos/rag/bilingual/results.json) records all answers and top-five rankings; see the [reproduction commands](../rag/README.md#english-and-chinese-retrieval).
+All eight governed calls passed with multilingual MiniLM (384 dimensions) and MiniMax-M4. Each language returned 30 minutes on generation `47ee6116a22c4bc484628f967b1e3d5f` and 20 on `1fa2c15f882d41fea95f4a7dc3a83337`. English queries also passed with only Chinese policy passages eligible, and Chinese queries passed with only English passages eligible. Both generations contained 11 chunks. Each trace matched a successful SQLite audit record, and every returned citation's file, heading, and snippet matched an original-language chunk in its generation. The [full report](../fixtures/demos/rag/bilingual/results.json) records all answers and top-five rankings; see the [reproduction commands](../rag/README.md#english-and-chinese-retrieval).

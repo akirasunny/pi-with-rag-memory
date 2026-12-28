@@ -14,7 +14,8 @@ The agent has two ways to use knowledge beyond the current conversation:
 | [src/cli.ts](src/cli.ts), [src/platform.ts](src/platform.ts) | CLI commands and assembly of the workspace, tools, policy, and storage |
 | [src/pi/](src/pi/) | Agent loop, prompt rendering, live and scripted decisions, and the pi extension |
 | [src/tools/](src/tools/), [src/runtime.ts](src/runtime.ts) | Repository, memory, and RAG tools and their governed execution |
-| [src/memory.ts](src/memory.ts), [memory/okf/](memory/okf/) | Concept storage, index, change log, and pre-run recall |
+| [src/memory.ts](src/memory.ts) | Concept storage, index, change log, and pre-run recall |
+| [fixtures/](fixtures/) | Sample application, [OKF test bundle](fixtures/memory/okf/) and [recorded demo results](fixtures/demos/) |
 | [rag/](rag/) | Python ingestion and query commands, retrieval code, corpus, and tests |
 | [config/](config/) | Platform settings, task definitions, prompts, and offline decision scripts |
 | [hitl/](hitl/) | Optional HTTP approval service backed by LangGraph |
@@ -43,7 +44,11 @@ flowchart TD
 
 ## How memory and RAG connect
 
-The active workspace determines the memory bundle. The configured default workspace uses `memory/okf`; other workspaces get sibling bundles keyed by canonical workspace path. RAG uses the corpus and active index generation configured for the backend. An operator publishes indexes, and the agent queries them read-only.
+A fresh checkout starts with empty memory. The first approved write creates a local bundle under the Git-ignored `memory/` directory. The configured default workspace uses `memory/okf`. Other workspaces, including this checkout when you use `--dir .`, get a sibling bundle keyed by canonical workspace path. Tests copy the [sample bundle](fixtures/memory/okf/) into temporary directories. The agent never loads that fixture automatically.
+
+If you have local memories in the previously tracked `memory/okf/` files, back them up before updating and restore them there afterward.
+
+RAG uses the corpus and active index generation configured for the backend. An operator publishes indexes, and the agent queries them read-only.
 
 ```mermaid
 flowchart LR
