@@ -1,6 +1,6 @@
 # Reporting a vulnerability
 
-Email [futokorogin@gmail.com](mailto:futokorogin@gmail.com) privately with a subject beginning with `[pi-with-rag-memory security]`. Please keep sensitive details out of public issues and pull requests.
+Email [pimemory2027@gmail.com](mailto:pimemory2027@gmail.com) privately with a subject beginning with `[pi-with-rag-memory security]`. Please keep sensitive details out of public issues and pull requests.
 
 Include the affected commit or version, operating system, Node or Python version, a minimal reproduction using synthetic data, and the impact you observed. Redact secrets, emails, local paths, approval records and private source material. Do not attach a live memory bundle, database or index.
 
