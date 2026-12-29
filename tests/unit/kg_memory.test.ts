@@ -96,7 +96,7 @@ describe("Long-term memory (OKF)", () => {
 
   it.each([true, false])("preserves copied log history across writes (has title: %s)", (hasTitle) => {
     const { memory } = createWorkspaceHarness().platform;
-    cpSync("memory/okf", memory.bundle, { recursive: true });
+    cpSync("fixtures/memory/okf", memory.bundle, { recursive: true });
     const logPath = join(memory.bundle, "log.md");
     const log = readFileSync(logPath, "utf8");
     const [title, ...history] = log.trimEnd().split("\n");
@@ -198,7 +198,7 @@ describe("Long-term memory (OKF)", () => {
   it.each(["concepts/login-flow", "concepts/登录调用链"])("recalls %s after an English update across sessions", async (id) => {
     const first = createWorkspaceHarness();
     const bundle = first.config.memory.bundle;
-    cpSync("memory/okf", bundle, { recursive: true });
+    cpSync("fixtures/memory/okf", bundle, { recursive: true });
     const original = first.platform.memory.read("concepts/login-flow");
     expect((await first.invoke("memory_recall", { query: "假数据库" })).content).toContain(original.id);
     expect(first.platform.memory.digest().text).toContain(`[${original.title}](/${original.id}.md)`);

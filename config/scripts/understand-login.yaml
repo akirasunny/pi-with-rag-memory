@@ -1,15 +1,18 @@
 # Offline login documentation task. Each step represents one model reply with optional text and tool
 # calls. Tests and demos can replay the sequence. Omit --script for a live model run.
 steps:
-  - text: "先在 src 里定位登录相关代码。"
+  - text: "I'll search src for the login entry point."
     tool_calls:
       - name: search_code
         args:
           pattern: login
           path: src
 
-  - text: "命中集中在路由与服务层，两个文件一起读。"
+  - text: "I'll read the route table, login handler, and authentication service together."
     tool_calls:
+      - name: read_file
+        args:
+          path: src/app.ts
       - name: read_file
         args:
           path: src/routes/login.ts
@@ -17,7 +20,7 @@ steps:
         args:
           path: src/services/auth-service.ts
 
-  - text: "密码校验和令牌签发在 utils 里，用户读取在 repositories 里，都读一遍。"
+  - text: "I'll check the password and token helpers, then trace the user lookup to its data source."
     tool_calls:
       - name: read_file
         args:
@@ -28,48 +31,43 @@ steps:
       - name: read_file
         args:
           path: src/repositories/user-repository.ts
+      - name: read_file
+        args:
+          path: src/db/database.ts
 
-  - text: "受保护路由还经过认证中间件，它决定谁能通过，也读一遍。"
+  - text: "I'll check how the middleware validates access to the profile route."
     tool_calls:
       - name: read_file
         args:
           path: src/middleware/auth-middleware.ts
 
-  - text: "动手写文档之前先拍一张工作区现状。"
+  - text: "I'll check the workspace status before writing the report."
     tool_calls:
       - name: git_status
 
-  - text: "调用链已经读完，写成交付文档。"
+  - text: "I'll document the login flow and the limitations of this example."
     tool_calls:
       - name: write_file
         args:
           path: artifacts/login-flow.md
           content: |
-            # 登录调用链
+            # Login flow
 
-            ## 入口
-            - `src/server.ts:5` 启动 HTTP 服务，监听 3001。
-            - `src/app.ts:9` 把 `loginRouter` 挂到 `/api`，因此登录地址是 `POST /api/login`。
+            ## Sign-in
 
-            ## 调用链
-            1. `src/routes/login.ts:7` 取 body 里的 `email` 与 `password`；任一为空直接 400（`login.ts:13`）。
-            2. `src/services/auth-service.ts:8` 用 `userRepository.findByEmail` 查用户，查不到抛 `User not found`。
-            3. `src/services/auth-service.ts:14` 调 `verifyPassword`，不匹配抛 `Invalid password`；两类失败在 `login.ts:21` 统一转成 401。
-            4. `src/utils/token.ts:3` 用 `issueAccessToken` 生成 `demo-token.<base64url(payload)>`。
-            5. 成功返回 `{ accessToken, user }`，`user` 只含 id、email、displayName、role。
+            1. `src/app.ts:6` maps `POST /api/login` to `login`. The fixture defines an in-process route table without an HTTP listener.
+            2. The handler reads the email and password at `src/routes/login.ts:4` and returns 400 if either is missing.
+            3. The service calls `findByEmail` at `src/services/auth-service.ts:6`. The repository searches the in-memory users by email (`src/repositories/user-repository.ts:4`, `src/db/database.ts:1`).
+            4. The service checks the user and password at `src/services/auth-service.ts:7`. The route returns 401 for invalid credentials (`src/routes/login.ts:12`).
+            5. On success the service returns an access token and a user with only `id` and `role` (`src/services/auth-service.ts:12`). The route returns 200 (`src/routes/login.ts:11`).
 
-            ## 鉴权入口
-            - `src/middleware/auth-middleware.ts:11` 要求 `Authorization: Bearer <token>`，
-              `auth-middleware.ts:17` 调 `parseAccessToken`，解析失败直接 401。
-              它管的是“登录之后”的受保护路由；登录本身走 `POST /api/login`。
+            ## Profile access
 
-            ## 数据来源
-            - `src/repositories/user-repository.ts:7` 只依赖 `queryOne("users", { email })`。
-            - `src/db/database.ts` 是内存假表，两条用户记录写在这里。
+            `src/app.ts:7` maps `GET /api/profile` to `profile`. The middleware extracts the bearer token at `src/middleware/auth-middleware.ts:4`.
+            The token lookup checks the current process's sessions at `src/utils/token.ts:11`. An invalid token results in 401 (`src/middleware/auth-middleware.ts:8`).
 
-            ## 两个必须知道的事实
-            - 口令校验是假的：`src/utils/password.ts:6` 比较 `passwordHash === "hash:" + 明文`，
-              不是哈希比对，**不能照搬到生产**。
-            - 令牌是 base64url 编码，没有签名：`parseAccessToken`（`src/utils/token.ts:8`）只认前缀，
-              任何人改 payload 都能通过解析，**当前不具备防伪能力**。
-  - text: "审批已通过，文档落在 artifacts/login-flow.md：入口、调用链、鉴权中间件与两条风险事实都写进去了。"
+            ## Fixture limitations
+
+            - `src/utils/password.ts:3` compares the password with a fixed prefix added to the plaintext.
+            - `src/utils/token.ts:6` stores sessions in memory without expiring them.
+  - text: "The login flow and fixture limitations are documented in artifacts/login-flow.md."

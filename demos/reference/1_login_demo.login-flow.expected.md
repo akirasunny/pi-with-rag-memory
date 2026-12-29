@@ -1,5 +1,7 @@
 # login_demo 登录调用链说明
 
+> Historical report for the external Express sample. For the current in-process fixture, see the [bundled login tasks](../../README.md#run-the-bundled-login-tasks).
+
 ## 1. 登录入口
 
 - 服务启动入口：`src/server.ts`

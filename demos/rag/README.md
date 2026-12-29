@@ -1,22 +1,30 @@
-# Hybrid retrieval submission
+# Hybrid retrieval demo
 
-The [Python backend and setup guide](../../rag/README.md) include the dependency manifest and login corpus. The three screenshots below were captured from one clean run of the update workflow. The RAG runner builds a baseline in a disposable directory, queries it in a new process, publishes the updated generation, and repeats the same question against both refreshed indexes.
+Follow the [backend setup guide](../../rag/README.md) from the repository root. Its retrieval-only example works without a model key. For the Pi CLI examples, also run `npm ci` with Node 22.19 or newer.
 
-| Step | Evidence |
-|---|---|
-| Build shared vector and fitted BM25 indexes | [Build command, node counts, model and source chunk](01-index-build.png) |
-| Compare vector, keyword and fused results | [Three ranked lists and live cited answer](02-retrieval-comparison.png) · [rankings and citations](02-retrieval-comparison.json) |
-| Update the login TTL and replace both indexes | [Updated answer and stale-node checks](03-policy-update.png) · [before/after records and source changes](03-policy-update.json) |
+## Verify a policy change
 
-From the repository root, install the dependencies and cache the embedding model as described in the setup guide. Configure the MiniMax credential for live generation. To reproduce the recorded workflow:
+This workflow copies the corpus to a temporary directory and rebuilds both indexes there. It requires cached embedding weights and `MINIMAX_CN_API_KEY` in `~/.hermes/.env`. The two answer requests send retrieved passages to MiniMax even with `HF_HUB_OFFLINE=1`.
 
 ```bash
 evidence_dir=$(mktemp -d)
 HF_HUB_OFFLINE=1 rag/.venv/bin/python rag/update_demo.py \
   --evidence-dir "$evidence_dir" --html "$evidence_dir/03.html" > "$evidence_dir/report.json"
+echo "$evidence_dir"
 ```
 
-Open the generated `01.html`, `02.html`, and `03.html` to inspect or capture the three views. The offline flag uses cached embedding weights; both answer generations call MiniMax. The report contains both rankings and the before/after generation IDs. New runs receive new generation IDs.
+Inspect the files in the printed directory.
+
+| File | Expected result |
+|---|---|
+| `01.html` | Vector and BM25 reload with equal counts and identical node IDs. |
+| `02.html` | Vector, BM25 and fused rankings appear alongside a cited 30-minute answer. |
+| `03.html` | The same question now returns 20 minutes with a different generation ID. |
+| `report.json` | Both `stale_vector` and `stale_bm25` equal zero. |
+
+For the [bilingual check](../../rag/README.md#english-and-chinese-retrieval), keep [the English policy](bilingual/session-policy.html) in place. The runner copies it into a temporary corpus.
+
+## Query the original baseline
 
 For a governed query against the checkout's published baseline, run:
 

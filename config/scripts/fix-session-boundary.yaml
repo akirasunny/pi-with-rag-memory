@@ -1,12 +1,12 @@
 # Offline session-expiry repair. Run the baseline, read the failing tests and implementation, apply the
 # patch, rerun the tests, and inspect the diff. The script includes the exact patch for approval.
 steps:
-  - text: "先跑一次测试拿基线，看红在哪几条。"
+  - text: "I'll run the tests to identify the failures."
     tool_calls:
       - name: run_test
         args: {}
 
-  - text: "三条红用例都指向会话到期判断，测试和实现一起读。"
+  - text: "Three failing tests cover session expiration. I'll compare them with the implementation."
     tool_calls:
       - name: read_file
         args:
@@ -15,7 +15,7 @@ steps:
         args:
           path: src/auth/session-policy.ts
 
-  - text: "实现只比到「哪天」，没比到「哪一刻」：把整串时间戳拿下来比。"
+  - text: "The code compares calendar dates. I'll compare full timestamps so a session expires at the exact deadline."
     tool_calls:
       - name: apply_patch
         args:
@@ -34,15 +34,15 @@ steps:
                   return new Date(session.expiresAt).getTime() <= now.getTime();
                 }
 
-  - text: "补丁已按批准的原文写入，复跑确认全绿。"
+  - text: "I'll rerun the tests after applying the approved patch."
     tool_calls:
       - name: run_test
         args: {}
 
-  - text: "复跑全绿，最后用 git_diff 说清这次改了哪几行。"
+  - text: "I'll check the diff to confirm which lines changed."
     tool_calls:
       - name: git_diff
         args:
           path: src/auth/session-policy.ts
 
-  - text: "缺陷在 src/auth/session-policy.ts：到期时刻之前被当成仍然有效。三条红用例现在全绿，tests 目录一行未动。"
+  - text: "In src/auth/session-policy.ts, the date-only comparison kept sessions valid at and after expiration on the same day. The full timestamp comparison fixes all three failures. The tests are unchanged."

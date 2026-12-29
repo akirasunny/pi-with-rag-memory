@@ -20,7 +20,7 @@ tasks:
   understand:
     display_name: Code understanding (document the login flow)
     match: [登录逻辑, 调用链, 代码理解, 说明文档, login flow, login logic, call chain, explain the code]
-    workspace: ../../samples/1_login_demo
+    workspace: ../fixtures/1_login_demo
     script: scripts/understand-login.yaml
     deliverable: artifacts/login-flow.md
     brief: |
@@ -73,7 +73,7 @@ tasks:
   debt_audit:
     display_name: Technical debt audit
     match: [技术债, 巡检, 遗留标记, technical debt, debt audit, legacy markers]
-    workspace: ../../samples/1_login_demo
+    workspace: ../fixtures/1_login_demo
     script: scripts/debt-audit.yaml
     deliverable: docs/tech-debt-audit.md
     brief: |

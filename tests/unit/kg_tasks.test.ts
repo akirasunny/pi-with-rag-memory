@@ -1,6 +1,6 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderSystemPrompt } from "../../src/pi/prompt-client.js";
 import { runManagedAgent } from "../../src/pi/agent-runner.js";
@@ -31,7 +31,8 @@ describe("P1 task configuration", () => {
 
     const merged = applyTask(config, task);
     // One entry selects the workspace, budget, test command, and approval settings.
-    expect(merged.sandbox.root.endsWith(join("samples", "1_login_demo"))).toBe(true);
+    expect(merged.sandbox.root).toBe(resolve("fixtures/1_login_demo"));
+    expect(merged.sandbox.root).toBe(config.sandbox.root);
     expect(merged.runtime.maxTurns).toBe(task.budget.maxTurns);
     expect(merged.tools.testCommand).toEqual([]);
     expect(merged.hitl.approvers).toEqual(task.approval.approvers);
@@ -40,6 +41,27 @@ describe("P1 task configuration", () => {
 
     // An explicit CLI directory overrides the task workspace so the evaluator can switch samples.
     expect(applyTask(config, task, "/tmp/other-repo").sandbox.root).toBe("/tmp/other-repo");
+  });
+
+  it("reads the bundled login sources before requesting approval for the report", async () => {
+    const harness = createWorkspaceHarness({ task: "understand" });
+    const workspace = taskById(tasks(), "understand").workspace!;
+    cpSync(join(workspace, "src"), join(harness.workspace, "src"), { recursive: true });
+    const result = await runManagedAgent(harness.platform, {
+      prompt: "Explain the login flow",
+      userId: "trainer-1",
+      tenantId: "tenant_a",
+      roles: ["maintainer"],
+      decider: "mock",
+    });
+
+    expect(auditCodes(harness, result.trace_id).filter(code => code === "tool_execution:read_file:OK")).toHaveLength(8);
+    expect(result.stop.code).toBe("AWAITING_APPROVAL");
+    expect(existsSync(join(harness.workspace, "artifacts/login-flow.md"))).toBe(false);
+    const id = result.pending_approval_id!;
+    harness.store.decideApproval(id, "approve", "reviewer");
+    expect((await harness.runtime.executeApproval(id)).ok).toBe(true);
+    expect(harness.read("artifacts/login-flow.md")).toContain("POST /api/login");
   });
 
   it.each([
@@ -97,7 +119,9 @@ describe("P1 task configuration", () => {
     for (const id of ["understand", "fix_tests", "debt_audit"]) expect(allSource).not.toContain(id);
 
     const harness = createWorkspaceHarness({ task: "debt_audit" });
-    harness.write("src/utils/password.ts", "// Demo-only password check\nexport const x = 1;\n");
+    const workspace = taskById(tasks(), "debt_audit").workspace!;
+    expect(workspace).toBe(loadConfig(CONFIG_FILE).sandbox.root);
+    cpSync(join(workspace, "src"), join(harness.workspace, "src"), { recursive: true });
     const report = join(harness.workspace, "docs", "tech-debt-audit.md");
 
     const result = await runManagedAgent(harness.platform, {
@@ -115,7 +139,7 @@ describe("P1 task configuration", () => {
     expect(result.stop.code).toBe("COMPLETED");
     // With gate set to none, the report is written during the run without waiting for approval.
     expect(existsSync(report)).toBe(true);
-    expect(harness.read("docs/tech-debt-audit.md")).toContain("技术债巡检报告");
+    expect(harness.read("docs/tech-debt-audit.md")).toContain(harness.read("src/utils/password.ts").split("\n")[0]);
     expect(auditCodes(harness, result.trace_id)).toEqual(
       expect.arrayContaining([
         "tool_execution:search_code:OK",

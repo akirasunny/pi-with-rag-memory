@@ -1,7 +1,7 @@
 # Offline pi extension smoke test. Call git_status once, then finish to exercise tool registration.
 steps:
-  - text: 先拍一张仓库现状。
+  - text: "I'll check the repository status."
     tool_calls:
       - name: git_status
         args: {}
-  - text: 工作区干净，基线提交在位，扩展点注册成功。
+  - text: "The status check is complete. See the git_status result for any pending changes."

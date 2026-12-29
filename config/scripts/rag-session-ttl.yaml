@@ -1,12 +1,12 @@
-# Offline login-session lifetime example. Query rag_query for evidence before giving a duration. Replay
+# The scripted answer describes the bundled baseline. rag_query uses the configured answer provider. Replay
 # with --decider mock --script and this file.
 steps:
-  - text: "这是有权威出处的事实问题，先查 RAG 知识库，拿带引用的检索结果。"
+  - text: "I'll look up the session lifetime and expiration rule in the knowledge base."
     tool_calls:
       - name: rag_query
         args:
-          question: "登录会话的有效期是多少分钟？到期边界怎么处理？"
+          question: "How many minutes is a login session valid for? Is it valid at the exact expiration time?"
           mode: hybrid
           top_k: 3
 
-  - text: "依据知识库（编号对应 rag_query 返回的来源追溯）：登录会话有效期 30 分钟，从签发时刻计时、到期即无效、空闲不自动续期 [1]；支付会话 5 分钟、超时置 PAY_TIMEOUT 需重新下单 [2]；会话矩阵另给出匿名浏览 120 分钟、记住我令牌 30 天 [3]。结论：登录会话是 30 分钟，恰好到期视为无效这条边界以 session-rules.md 为准。"
+  - text: "In the bundled baseline, a login session lasts 30 minutes. It expires at the exact deadline because validity requires now < expires_at. See SESSION_TTL_SECONDS and is_session_valid in app/session.py."

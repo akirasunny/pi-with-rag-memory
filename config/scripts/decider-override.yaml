@@ -1,9 +1,9 @@
 # Caller override demo. Selecting understand normally loads the seven-step understand-login.yaml script.
 # Passing this two-step script with --script replaces that sequence.
 steps:
-  - text: "这份脚本是 --script 点名带进来的，它盖过 tasks.yaml 里 understand 那条的 script。"
+  - text: "The --script option overrides the default script for the understand task."
     tool_calls:
       - name: read_directory
         args: {}
 
-  - text: "目录看过了，这条运行的决策顺序由点名的这份脚本说了算。"
+  - text: "I listed the workspace directory using the script supplied with --script."

@@ -14,7 +14,9 @@ The agent has two ways to use knowledge beyond the current conversation:
 | [src/cli.ts](src/cli.ts), [src/platform.ts](src/platform.ts) | CLI commands and assembly of the workspace, tools, policy, and storage |
 | [src/pi/](src/pi/) | Agent loop, prompt rendering, live and scripted decisions, and the pi extension |
 | [src/tools/](src/tools/), [src/runtime.ts](src/runtime.ts) | Repository, memory, and RAG tools and their governed execution |
-| [src/memory.ts](src/memory.ts), [memory/okf/](memory/okf/) | Concept storage, index, change log, and pre-run recall |
+| [src/memory.ts](src/memory.ts) | Concept storage, index, change log, and pre-run recall |
+| [fixtures/](fixtures/) | [Login demo](fixtures/1_login_demo/), [bug-fix app](fixtures/2_bug_fix/demo-app/) and [OKF test bundle](fixtures/memory/okf/) |
+| [Project memory demo](demos/project-memory/README.md) and [retrieval demo](demos/rag/README.md) | Run the examples and inspect locally generated results |
 | [rag/](rag/) | Python ingestion and query commands, retrieval code, corpus, and tests |
 | [config/](config/) | Platform settings, task definitions, prompts, and offline decision scripts |
 | [hitl/](hitl/) | Optional HTTP approval service backed by LangGraph |
@@ -43,7 +45,11 @@ flowchart TD
 
 ## How memory and RAG connect
 
-The active workspace determines the memory bundle. The configured default workspace uses `memory/okf`; other workspaces get sibling bundles keyed by canonical workspace path. RAG uses the corpus and active index generation configured for the backend. An operator publishes indexes, and the agent queries them read-only.
+A fresh checkout starts with empty memory. The first approved write creates a local bundle under the Git-ignored `memory/` directory. The configured default workspace uses `memory/okf`. Other workspaces, including this checkout when you use `--dir .`, get a sibling bundle keyed by canonical workspace path. Tests copy the [sample bundle](fixtures/memory/okf/) into temporary directories. The agent never loads that fixture automatically.
+
+If you have local memories in the previously tracked `memory/okf/` files, back them up before updating and restore them there afterward.
+
+RAG uses the corpus and active index generation configured for the backend. An operator publishes indexes, and the agent queries them read-only.
 
 ```mermaid
 flowchart LR
@@ -79,6 +85,27 @@ For a live run, export `DEEPSEEK_API_KEY` in the shell that starts the CLI:
 npm run cli -- --dir . agent "Read package.json and identify the test command" \
   --no-route --decider real
 ```
+
+### Run the bundled login tasks
+
+The [login fixture](fixtures/1_login_demo/src/) is the default CLI workspace. It contains in-process TypeScript handlers and synthetic users for source inspection. It does not start a server. The password comparison is deliberately a teaching example. The separate `fix_tests` task still uses the bug-fix app.
+
+Run from the checkout root after `npm ci`. Omit `--dir` so the scripts read the files they describe.
+
+```bash
+npm run cli -- agent "Audit technical debt" --task debt_audit --decider mock
+npm run cli -- agent "Explain the login flow" --task understand --decider mock
+```
+
+The audit writes `fixtures/1_login_demo/docs/tech-debt-audit.md` immediately. Expect one `Demo-only` marker. The login report waits for local approval. Review the proposed write and use the second command's `pending_approval_id` to approve it.
+
+```bash
+id='<pending_approval_id>'
+npm run cli -- approvals decide "$id" --task understand --decision approve --actor operator --roles maintainer
+npm run cli -- approvals execute "$id" --task understand
+```
+
+The approved report appears at `fixtures/1_login_demo/artifacts/login-flow.md`. Git ignores both reports. The default bundle remains `memory/okf`, so any memories saved for the former external login sample are still available. Review those facts before relying on them for the new fixture. To keep using the old sample with its original bundle, set `sandbox.root` in [platform.yaml](config/platform.yaml) and both login task workspaces in [tasks.yaml](config/tasks.yaml) to its path. The bundled mock reports describe only the local fixture.
 
 ### Save and recall a project fact
 
@@ -142,7 +169,7 @@ python3 -m venv .venv
 
 | Command | Coverage | Last verified result |
 |---|---|---|
-| `npm test` | Agent loop, contracts, policies, approvals, sandbox, memory, task routing, and evaluation | 144 passed |
+| `npm test` | Agent loop, contracts, policies, approvals, sandbox, memory, task routing, and evaluation | 153 passed |
 | `npm run check` | TypeScript static checking | Passed |
 | `PYTHONPATH=rag rag/.venv/bin/python -m unittest discover -s rag/tests` | Paired-index reload and rollback, filter ordering, citation support, and bilingual tokenization | 5 passed |
 | `.venv/bin/python -m pytest -q hitl` | Approval graph and HTTP service | 25 passed, one dependency deprecation warning |
@@ -150,3 +177,7 @@ python3 -m venv .venv
 **Evaluation fixture.** The `fix_tests` task and its evaluation regression use the [local bug-fix app](fixtures/2_bug_fix/demo-app). The [task configuration](config/tasks.yaml) resolves its workspace relative to `config/`. Run the full suite with `npm test`, or the individual evaluation with `npm run cli -- eval --case fix_tests`.
 
 The Node approval tests also require loopback access. To compile the TypeScript project, run `npm run build`.
+
+## Contributing and reporting issues
+
+See [Contributing](CONTRIBUTING.md) for local checks and pull requests. Report vulnerabilities through the [private security contact](SECURITY.md). The project uses the [MIT license](LICENSE). See [Attribution](ATTRIBUTION.md) for included examples, dependencies and model sources.

@@ -2,7 +2,7 @@
 
 **Acceptance scenario.** Run A reads a fact from a repository and stores it through an approved tool call. Run B starts with a fresh platform instance and the same OKF v0.2 bundle. Before its first decision, it receives a summary of that fact. It can retrieve the supporting detail by concept ID from memory, then independently checks the recalled test path on disk. The full assignment also exercises project isolation, migration, update, and deletion.
 
-The [initial prompt](init-prompt-en.md) describes a stateless starting point. This checkout already contains the memory store, both tools, prompt integration, trace events, a seed bundle, and cross-session unit coverage. The work below closes specific gaps and proves the behavior through the public CLI. The separate [RAG milestone](rag-requirements-en.md) can proceed independently.
+The original assignment describes a stateless starting point. This checkout already contains the memory store, both tools, prompt integration, trace events, a seed bundle, and cross-session unit coverage. The work below closes specific gaps and proves the behavior through the public CLI. The separate [RAG milestone](rag-implementation-plan.md) can proceed independently.
 
 ## Phase 1 — Establish the configuration and test baseline
 
@@ -73,7 +73,7 @@ Use a runnable, disposable Python project with a session test and test instructi
 
 ### Phase 5 evidence
 
-The [submission guide](../demos/project-memory/README.md) includes the runnable demo, reproduction commands, and three screenshots from the recorded run. The test moved from `tests/test_session.py` to `tests/auth/test_session.py`. The new command exited 0 and ran one test. The same concept ID returned the new path, command, sources, and result.
+The [submission guide](../demos/project-memory/README.md) includes the runnable demo, reproduction commands, and instructions for generating three screenshots. The test moved from `tests/test_session.py` to `tests/auth/test_session.py`. The new command exited 0 and ran one test. The same concept ID returned the new path, command, sources, and result.
 
 | Recorded step | Trace ID |
 |---|---|
