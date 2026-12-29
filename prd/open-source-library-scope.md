@@ -37,7 +37,7 @@ Memory and retrieval have different scopes. A workspace selects one memory bundl
 
 ### Before making the repository public
 
-1. Choose a license with the rights holder. No tracked LICENSE file was found. Inventory code, dependencies, model assets, course materials, fixtures, screenshots and the sample PDF. Record attribution and redistribution decisions. Replace unclear examples with original synthetic data. Keep model weights out of distributions.
+1. The owner confirmed the [MIT notice](../LICENSE) during the [Phase 1 review](phase-1-release-review.md). Inventory code, dependencies, model assets, course materials, fixtures, screenshots and the sample PDF. Record attribution and redistribution decisions. Replace unclear examples with original synthetic data. Keep model weights out of distributions.
 2. Review the intended public history as well as the current tree for credentials, private paths and project data. Historical evaluation reports contain absolute home paths. Review the tracked [sample memory](../fixtures/memory/okf/) and [demo inputs](../demos/). An npm file allowlist alone cannot remove these from a public Git repository. Consider a reviewed source snapshot if history cannot be released.
 3. Add installation, contribution, support and vulnerability reporting instructions, a changelog and a release owner. Document what is stored, what enters the host prompt, what can leave the machine and how to remove local state.
 

@@ -177,3 +177,7 @@ python3 -m venv .venv
 **Evaluation fixture.** The `fix_tests` task and its evaluation regression use the [local bug-fix app](fixtures/2_bug_fix/demo-app). The [task configuration](config/tasks.yaml) resolves its workspace relative to `config/`. Run the full suite with `npm test`, or the individual evaluation with `npm run cli -- eval --case fix_tests`.
 
 The Node approval tests also require loopback access. To compile the TypeScript project, run `npm run build`.
+
+## Contributing and reporting issues
+
+See [Contributing](CONTRIBUTING.md) for local checks and pull requests. Report vulnerabilities through the [private security contact](SECURITY.md). The project uses the [MIT license](LICENSE). See [Attribution](ATTRIBUTION.md) for included examples, dependencies and model sources.

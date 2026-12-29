@@ -1,6 +1,6 @@
 # Phased implementation plan for Pi memory and retrieval
 
-Reviewed against `8d37b66` on `feature/open-source`. This plan updates the release priorities in the [original scope](open-source-library-scope.md). All phases below are proposed work.
+Reviewed against `8d37b66` on `feature/open-source`. This plan updates the release priorities in the [original scope](open-source-library-scope.md). Phase 1 passed the [source release review](phase-1-release-review.md). Phases 2–5 remain proposed work.
 
 ## Release sequence
 
@@ -18,14 +18,12 @@ Estimates assume one engineer familiar with the repository, local single-user st
 
 ## Phase 1 — Make a fresh clone reproducible
 
-The cleanup added an [MIT license](../LICENSE) and removed both generated evaluation reports from the current tree. The reports in the parent commit still contain absolute home paths. The [ignore rules](../.gitignore) cover runtime memory and generated demo evidence, but `git ls-files -ci --exclude-standard` still lists **three memory files and nine demo files**. A new clone receives all twelve.
+**Complete for a clean source snapshot.** The original full history remains outside the release. See the [review evidence and limitations](phase-1-release-review.md).
 
-Work in this order to avoid breaking tests or losing local data.
-
-1. **Separate fixtures from live memory.** Check the committed OKF sample for project-specific data and copy a reviewed version into `fixtures/memory/okf/`. Preserve the concept ID, multilingual content and log structure exercised by [the memory tests](../tests/unit/kg_memory.test.ts#L99). Change both copies at lines 99 and 201 to read the fixture. Prove the tests pass with no runtime bundle. Then untrack only the three files under `memory/okf/`, retaining local copies. Update the [README](../README.md) to link to the fixture and describe first-run creation. Give existing users backup instructions before they pull a change removing tracked memory.
-2. **Choose durable demo inputs.** Keep the [memory demo runner](../demos/project-memory/run.mjs) and [bilingual HTML input](../demos/rag/bilingual/session-policy.html) read by [bilingual_demo.py](../rag/bilingual_demo.py#L56). Replace links to the six PNGs and three JSON recordings in the [memory demo guide](../demos/project-memory/README.md) and [RAG guide](../rag/README.md) with reproducible commands and short expected results. Then untrack those generated files. If a screenshot is worth publishing, review it and move it to a tracked documentation directory.
-3. **Remove external sample assumptions.** The [default sandbox](../config/platform.yaml#L128) and the [understand and debt_audit tasks](../config/tasks.yaml) point to `../../samples/1_login_demo` outside the clone. Give the default a self-contained workspace. Supply a reviewed fixture matching the scripts or require an explicit workspace for these optional tasks. Check script paths and expected results before reusing the existing bug-fix fixture. Keep the existing default memory bundle accessible when changing the workspace mapping.
-4. **Review what will become public.** Confirm the license holder and 2027 notice, review dependencies, course materials, sample PDF, corpus and remaining examples, and record attribution. Review the intended public history for private data and credentials. Decide whether to publish reviewed history or a clean source snapshot. Removing files from the current tree does not clean earlier commits. Add contribution and reporting instructions.
+1. **Separate fixtures from live memory.** Tests copy the tracked [OKF example](../fixtures/memory/okf/). New memory stays local. The [README](../README.md#how-memory-and-rag-connect) covers the upgrade.
+2. **Keep durable demo inputs.** The [memory demo](../demos/project-memory/README.md) and [retrieval demo](../demos/rag/README.md) explain how to reproduce outputs. The [English policy](../demos/rag/bilingual/session-policy.html) remains tracked. Recordings are excluded.
+3. **Remove external sample assumptions.** The default CLI, login walkthrough and debt audit use the [local login fixture](../fixtures/1_login_demo/). The [bug-fix fixture](../fixtures/2_bug_fix/) remains separate.
+4. **Review the public source.** The owner confirmed the 2027 MIT notice and redistribution permissions. See [attribution](../ATTRIBUTION.md), [contributing](../CONTRIBUTING.md) and [private reporting](../SECURITY.md).
 
 **Exit criteria.** From a fresh clone without sibling samples or existing memory, run the regression commands below and the README offline walkthrough. Confirm new memory and evaluation reports leave Git clean. Check that the demo guides resolve, the bilingual input exists, and no tracked files match ignore rules. Record the source review outcome before making the repository public.
 
@@ -76,4 +74,4 @@ PYTHONPATH=rag rag/.venv/bin/python -m unittest discover -s rag/tests
 git status --short
 ```
 
-These are planned acceptance checks. The repository review for this plan used static inspection. Hosted storage, multi-writer support, automatic indexing, a general provider framework and publishing the entire agent remain outside these previews.
+Hosted storage, multi-writer support, automatic indexing, a general provider framework and publishing the entire agent remain outside these previews.
